@@ -1,5 +1,8 @@
 package pt.rentporto.booking.pricing.api.model;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import pt.rentporto.booking.pricing.domain.model.Money;
 
 /**
@@ -20,5 +23,9 @@ public final class PricingMapping {
 
     public static pt.rentporto.booking.pricing.domain.model.CoverageCode coverageCode(CoverageCode code) {
         return pt.rentporto.booking.pricing.domain.model.CoverageCode.valueOf(code.name());
+    }
+
+    public static OffsetDateTime utc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
     }
 }
