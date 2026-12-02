@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import pt.rentporto.messaging.testing.MessagingContainers;
+import pt.rentporto.messaging.testing.MessagingRecords;
 import pt.rentporto.web.testing.TestJwtDecoder;
 
 /**
@@ -25,6 +26,6 @@ import pt.rentporto.web.testing.TestJwtDecoder;
         "spring.modulith.events.republish-outstanding-events-on-restart=true",
         "management.tracing.export.zipkin.enabled=false"})
 @AutoConfigureMockMvc
-@Import({TestJwtDecoder.class, MessagingContainers.class})
+@Import({TestJwtDecoder.class, MessagingContainers.class, MessagingRecords.class})
 public @interface BookingServiceTest {
 }
