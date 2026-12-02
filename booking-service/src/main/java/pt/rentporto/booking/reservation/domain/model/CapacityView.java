@@ -61,6 +61,26 @@ public class CapacityView {
     }
 
     /**
+     * Counts a reservation that occupies the station on the day.
+     *
+     * @throws IllegalStateException if no vehicle is available on the day
+     */
+    public void occupy() {
+        if (availability() < 1) {
+            throw new IllegalStateException("No vehicle of " + id.categoryCode() + " left at " + id.stationCode()
+                    + " on " + id.day());
+        }
+        reserved++;
+    }
+
+    /**
+     * Stops counting a reservation that occupied the station on the day.
+     */
+    public void release() {
+        reserved = Math.max(0, reserved - 1);
+    }
+
+    /**
      * Vehicles that can still be promised on the day.
      *
      * @return the capacity minus the reservations, never negative
