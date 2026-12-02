@@ -38,6 +38,16 @@ public class Fee {
         this.per = Objects.requireNonNull(per, "per");
     }
 
+    /**
+     * What the fee costs on a rental.
+     *
+     * @param days days charged
+     * @return the amount, per day or once
+     */
+    public Money charge(int days) {
+        return per == FeeBasis.DAY ? amount.times(days) : amount;
+    }
+
     public FeeCode code() {
         return code;
     }

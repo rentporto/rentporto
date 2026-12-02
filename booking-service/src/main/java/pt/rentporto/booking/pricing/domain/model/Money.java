@@ -3,9 +3,10 @@ package pt.rentporto.booking.pricing.domain.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
- * Amount in euro, in cents; never negative.
+ * Amount in euro, in cents; never negative. Fractions of a cent are rounded once, half up (ADR-14).
  *
  * @param cents amount in cents, e.g. {@code 4500} for €45.00
  */
@@ -29,6 +30,34 @@ public record Money(@Column(name = "cents", nullable = false) long cents) {
      */
     public static Money ofCents(long cents) {
         return new Money(cents);
+    }
+
+    /**
+     * Rounds an exact amount to the cent, half up.
+     *
+     * @param cents exact amount, in cents
+     * @return the rounded amount
+     */
+    public static Money rounding(BigDecimal cents) {
+        return new Money(cents.setScale(0, RoundingMode.HALF_UP).longValueExact());
+    }
+
+    public Money plus(Money other) {
+        return new Money(Math.addExact(cents, other.cents));
+    }
+
+    public Money times(long factor) {
+        return new Money(Math.multiplyExact(cents, factor));
+    }
+
+    /**
+     * Multiplies by a factor and rounds the result once.
+     *
+     * @param factor e.g. a season multiplier or a percentage
+     * @return the rounded amount
+     */
+    public Money times(BigDecimal factor) {
+        return rounding(BigDecimal.valueOf(cents).multiply(factor));
     }
 
     @Override
