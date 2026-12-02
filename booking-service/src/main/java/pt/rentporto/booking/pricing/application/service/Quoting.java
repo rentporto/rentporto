@@ -3,6 +3,7 @@ package pt.rentporto.booking.pricing.application.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,8 @@ import pt.rentporto.booking.pricing.domain.exception.UnknownCoverageException;
 import pt.rentporto.booking.pricing.domain.model.Coverage;
 import pt.rentporto.booking.pricing.domain.model.CoverageCode;
 import pt.rentporto.booking.pricing.domain.model.DriverAgeBand;
+import pt.rentporto.booking.pricing.domain.model.ExtraChoice;
+import pt.rentporto.booking.pricing.domain.model.Prices;
 import pt.rentporto.booking.pricing.domain.model.Quote;
 import pt.rentporto.booking.pricing.domain.model.RateCard;
 import pt.rentporto.booking.pricing.domain.model.RentalRequest;
@@ -23,9 +26,9 @@ import pt.rentporto.booking.pricing.domain.repository.Quotes;
 import pt.rentporto.booking.pricing.domain.repository.RateCards;
 
 /**
- * Issues quotes with the price list as it is at that moment: a rate, coverage or fee changed by the pricing manager
- * applies to the next quote, never to one already issued. The rules are the same at every station; only the airport
- * fee depends on whether the pick-up or the return is at an airport station.
+ * Issues quotes with the price list as it is at that moment: a rate, season, extra, coverage or fee changed by the
+ * pricing manager applies to the next quote, never to one already issued. The rules are the same at every station;
+ * only the airport fee depends on whether the pick-up or the return is at an airport station.
  */
 @Service
 public class Quoting {
@@ -63,6 +66,7 @@ public class Quoting {
      * @param returnAt        return instant
      * @param driverBirthDate date of birth of the driver
      * @param coverage        coverage chosen
+     * @param extras          extras chosen, possibly none
      * @return the quote
      * @throws NoRateForCategoryException if the category has no rate
      * @throws UnknownCoverageException   if the coverage is not offered
@@ -75,10 +79,11 @@ public class Quoting {
             Instant pickupAt,
             Instant returnAt,
             LocalDate driverBirthDate,
-            CoverageCode coverage) {
+            CoverageCode coverage,
+            List<ExtraChoice> extras) {
         LocalDate pickupDay = LocalDate.ofInstant(pickupAt, clock.getZone());
         RentalRequest rental = new RentalRequest(categoryCode, pickupStation, returnStation, pickupAt, returnAt,
-                DriverAgeBand.of(driverBirthDate, pickupDay), coverage);
+                pickupDay, DriverAgeBand.of(driverBirthDate, pickupDay), coverage, extras);
         try {
             return transaction.execute(status -> issueOnce(idempotencyKey, rental));
         } catch (IdempotencyKeyTakenException e) {
@@ -96,8 +101,8 @@ public class Quoting {
         Coverage coverage = priceList.coverage(rental.coverage())
                 .orElseThrow(() -> new UnknownCoverageException(rental.coverage().name()));
         boolean airport = airports.isAirport(rental.pickupStation()) || airports.isAirport(rental.returnStation());
-        Quote quote = Quote.issue(UUID.randomUUID(), idempotencyKey, rental, rateCard, coverage, priceList.fees(),
-                airport, clock.instant());
+        Prices prices = new Prices(rateCard, coverage, priceList.fees(), priceList.seasons(), priceList.extras());
+        Quote quote = Quote.issue(UUID.randomUUID(), idempotencyKey, rental, prices, airport, clock.instant());
         quotes.add(quote);
         return quote;
     }

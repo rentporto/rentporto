@@ -7,6 +7,7 @@ import pt.rentporto.booking.pricing.api.request.QuoteRequest;
 import pt.rentporto.booking.pricing.api.response.QuoteResponse;
 import pt.rentporto.booking.pricing.application.service.Quoting;
 import pt.rentporto.booking.pricing.domain.model.CoverageCode;
+import pt.rentporto.booking.pricing.domain.model.ExtraChoice;
 
 @RestController
 class QuotesController implements QuotesApi {
@@ -28,6 +29,9 @@ class QuotesController implements QuotesApi {
                 request.rentalPeriod().pickupAt().toInstant(),
                 request.rentalPeriod().returnAt().toInstant(),
                 request.driverBirthDate(),
-                CoverageCode.valueOf(request.coverage().name())));
+                CoverageCode.valueOf(request.coverage().name()),
+                request.extras().stream()
+                        .map(extra -> new ExtraChoice(extra.code(), extra.quantity()))
+                        .toList()));
     }
 }

@@ -873,7 +873,8 @@ components:
       properties:
         amount:
           $ref: "#/components/schemas/Money"
-          description: "amount of the line, rounded once to the cent"
+          description: "amount of the line, rounded once to the cent; a <code>DURATION_DISCOUNT</code>\
+            \ line is subtracted"
         description:
           type: string
           description: detail shown to the customer
