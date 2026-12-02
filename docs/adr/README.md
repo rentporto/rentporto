@@ -38,3 +38,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-30](0030-package-organisation.md) | Package organisation by kind of file in every layer, in the shared libraries and in the tests | Accepted |
 | [ADR-31](0031-module-schemas-and-event-registry.md) | Module schemas migrated by Flyway and the event publication registry in JPA | Accepted |
 | [ADR-32](0032-price-list-and-quotes.md) | Price list edited through the API and immutable quotes read by the other modules | Accepted |
+| [ADR-33](0033-capacity-day-by-day.md) | Capacity kept day by day up to the booking horizon, and one-way rentals that hold their pick-up station until the Fleet counts their return | Accepted |
