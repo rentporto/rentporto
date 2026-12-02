@@ -11,4 +11,16 @@ import pt.rentporto.events.Money;
  * @param per    whether the amount is charged per day or once per rental
  */
 public record Fee(@NotNull FeeCode code, @NotNull Money amount, @NotNull FeeBasis per) {
+
+    public static Fee from(pt.rentporto.booking.pricing.domain.model.Fee fee) {
+        return new Fee(FeeCode.valueOf(fee.code().name()), Amounts.toApi(fee.amount()),
+                FeeBasis.valueOf(fee.basis().name()));
+    }
+
+    public pt.rentporto.booking.pricing.domain.model.Fee toDomain() {
+        return pt.rentporto.booking.pricing.domain.model.Fee.of(
+                pt.rentporto.booking.pricing.domain.model.FeeCode.valueOf(code.name()),
+                Amounts.toDomain(amount),
+                pt.rentporto.booking.pricing.domain.model.FeeBasis.valueOf(per.name()));
+    }
 }
