@@ -10,13 +10,15 @@ import java.util.List;
  * @param lines         lines, each rounded once
  * @param vat           VAT on the lines, rounded once
  * @param total         lines plus VAT
+ * @param terms         terms frozen in the quote
  */
 public record Price(
         int rentalDays,
         DriverAgeBand driverAgeBand,
         List<PriceLine> lines,
         Money vat,
-        Money total) {
+        Money total,
+        ContractTerms terms) {
 
     public Price {
         lines = List.copyOf(lines);

@@ -12,3 +12,5 @@ spring:
 rentporto:
   pricing:
     airport-stations: OPO
+    fuel-price-per-litre-cents: 200
+    refuelling-fee-cents: 1500
