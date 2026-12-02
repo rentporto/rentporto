@@ -29,7 +29,7 @@ import pt.rentporto.web.testing.TestJwtDecoder;
         "spring.modulith.events.republish-outstanding-events-on-restart=true",
         "management.tracing.export.zipkin.enabled=false"})
 @AutoConfigureMockMvc
-@Import({TestJwtDecoder.class, MessagingContainers.class, MessagingRecords.class,
+@Import({TestJwtDecoder.class, MessagingContainers.class, MessagingRecords.class, TestFleet.class,
         BookingServiceTest.TestClock.class})
 public @interface BookingServiceTest {
 
