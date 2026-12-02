@@ -13,10 +13,12 @@ Prices combine a daily rate, season multipliers, a duration discount, capped ext
 
 - All amounts are stored and exchanged as `Money` in cents (`long amountCents`, currency `EUR`); the domain of the `pricing` module has its own `Money` in cents, translated in the API.
 - Intermediate calculations use `BigDecimal`.
-- Each price line (rental, coverage, each extra, each fee) is rounded once, to the cent, with `RoundingMode.HALF_UP`, in `Money.times`.
-- VAT is 23%, computed on the sum of the rounded lines and rounded once with `HALF_UP`. The total is the sum of the lines plus the VAT.
-- The mandatory lines of every quote are in `PriceRules`, the same at every station:
-  - daily rate × days;
+- Each price line (rate, season, discount, each extra, coverage, each fee) is rounded once, to the cent, with `RoundingMode.HALF_UP`, in `Money.times`.
+- VAT is 23%, computed on the total of the rounded lines (the discount subtracted) and rounded once with `HALF_UP`. The total is that total of the lines plus the VAT.
+- The lines of every quote are in `PriceRules`, the same at every station:
+  - the rate component: each day at the daily rate times the multiplier of the season it falls in, counted from the day of the pick-up in Lisbon; the days outside any season are one `BASE_RATE` line and the days of each season one `SEASON` line (daily rate × multiplier × days, rounded once);
+  - a duration discount of 10% of the rate component, for a rental of 7 days or more, rounded once; it is the only line that is subtracted;
+  - each extra: price per day × days, up to its cap, × units;
   - coverage price per day × days;
   - the airport fee, when the pick-up or the return is at an airport station (`rentporto.pricing.airport-stations`);
   - the one-way fee, when the return station differs from the pick-up station;
