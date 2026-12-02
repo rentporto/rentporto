@@ -6,7 +6,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.LongStream;
 
 /**
  * Pick-up and return instants of a rental. A rental is charged in days of 24 hours, with 59 minutes of tolerance:
@@ -42,6 +44,17 @@ public record RentalPeriod(
     public int days() {
         long minutes = Duration.between(pickupAt, returnAt).toMinutes();
         return (int) Math.max(1, Math.ceilDiv(minutes - TOLERANCE_MINUTES, MINUTES_PER_DAY));
+    }
+
+    /**
+     * The date, at the stations, on which each charged day starts.
+     *
+     * @return one date per charged day, in order
+     */
+    public List<LocalDate> chargedDates() {
+        return LongStream.range(0, days())
+                .mapToObj(day -> pickupAt.plus(Duration.ofDays(day)).atZone(STATIONS_ZONE).toLocalDate())
+                .toList();
     }
 
     /**

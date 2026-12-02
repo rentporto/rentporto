@@ -60,6 +60,10 @@ public class Season {
         }
     }
 
+    public boolean covers(LocalDate date) {
+        return !date.isBefore(firstDay) && !date.isAfter(lastDay);
+    }
+
     public boolean overlaps(Season other) {
         return !other.lastDay.isBefore(firstDay) && !other.firstDay.isAfter(lastDay);
     }

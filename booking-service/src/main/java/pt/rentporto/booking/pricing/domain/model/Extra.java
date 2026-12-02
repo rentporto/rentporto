@@ -39,6 +39,16 @@ public class Extra {
         this.cap = Objects.requireNonNull(cap, "cap");
     }
 
+    /**
+     * What one unit of the extra costs on a rental: the price per day, up to the cap.
+     *
+     * @param days days charged
+     * @return the amount
+     */
+    public Money charge(int days) {
+        return pricePerDay.times(days).min(cap);
+    }
+
     public String code() {
         return code;
     }

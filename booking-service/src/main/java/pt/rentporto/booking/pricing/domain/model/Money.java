@@ -46,6 +46,10 @@ public record Money(@Column(name = "cents", nullable = false) long cents) {
         return new Money(Math.addExact(cents, other.cents));
     }
 
+    public Money minus(Money other) {
+        return new Money(Math.subtractExact(cents, other.cents));
+    }
+
     public Money times(long factor) {
         return new Money(Math.multiplyExact(cents, factor));
     }
@@ -58,6 +62,10 @@ public record Money(@Column(name = "cents", nullable = false) long cents) {
      */
     public Money times(BigDecimal factor) {
         return rounding(BigDecimal.valueOf(cents).multiply(factor));
+    }
+
+    public Money min(Money other) {
+        return cents <= other.cents ? this : other;
     }
 
     @Override

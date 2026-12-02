@@ -8,7 +8,7 @@ import jakarta.persistence.Enumerated;
 import java.util.Objects;
 
 /**
- * Line of a quote, rounded once to the cent.
+ * Line of a quote, rounded once to the cent. The duration discount is subtracted; every other line is added.
  *
  * @param type        what the line charges or discounts
  * @param description detail shown to the customer
@@ -24,5 +24,9 @@ public record PriceLine(
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(description, "description");
         Objects.requireNonNull(amount, "amount");
+    }
+
+    public boolean discount() {
+        return type == PriceLineType.DURATION_DISCOUNT;
     }
 }

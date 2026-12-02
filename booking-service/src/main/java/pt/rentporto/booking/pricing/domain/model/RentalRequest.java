@@ -1,6 +1,7 @@
 package pt.rentporto.booking.pricing.domain.model;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -11,6 +12,7 @@ import java.util.Objects;
  * @param returnStation   code of the return station; another one makes the rental one-way
  * @param period          pick-up and return
  * @param driverBirthDate date of birth of the driver, which decides the age band
+ * @param extras          extras chosen, possibly none
  * @param coverage        coverage chosen
  */
 public record RentalRequest(
@@ -19,6 +21,7 @@ public record RentalRequest(
         String returnStation,
         RentalPeriod period,
         LocalDate driverBirthDate,
+        List<ExtraChoice> extras,
         CoverageCode coverage) {
 
     public RentalRequest {
@@ -27,6 +30,7 @@ public record RentalRequest(
         Objects.requireNonNull(returnStation, "returnStation");
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(driverBirthDate, "driverBirthDate");
+        extras = List.copyOf(Objects.requireNonNull(extras, "extras"));
         Objects.requireNonNull(coverage, "coverage");
     }
 
