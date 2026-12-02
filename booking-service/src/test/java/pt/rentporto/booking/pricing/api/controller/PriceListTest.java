@@ -76,8 +76,8 @@ class PriceListTest {
         quote(code).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.lines[0].type").value("BASE_RATE"))
                 .andExpect(jsonPath("$.lines[0].amount.amountCents").value(15000))
-                .andExpect(jsonPath("$.vat.amountCents").value(3450))
-                .andExpect(jsonPath("$.total.amountCents").value(18450));
+                .andExpect(jsonPath("$.vat.amountCents").value(4853))
+                .andExpect(jsonPath("$.total.amountCents").value(25953));
     }
 
     @Test

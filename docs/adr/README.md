@@ -19,7 +19,7 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-11](0011-monorepo.md) | Monorepo with one module, one image and one pipeline per service | Accepted |
 | [ADR-12](0012-stripe-behind-an-anti-corruption-layer.md) | Stripe in test mode behind an Anti-Corruption Layer, with a WireMock adapter | Superseded by ADR-29 |
 | [ADR-13](0013-no-frontend.md) | No frontend: interaction through the API | Accepted |
-| [ADR-14](0014-amounts-and-rounding.md) | Amounts and rounding | Proposed |
+| [ADR-14](0014-amounts-and-rounding.md) | Amounts and rounding | Accepted |
 | [ADR-15](0015-modular-structure-of-the-booking-service.md) | Hexagonal architecture in the services and in the modules of the booking-service | Accepted |
 | [ADR-16](0016-k3d-as-local-cluster.md) | k3d as the local Kubernetes cluster | Accepted |
 | [ADR-17](0017-public-repository.md) | Public repository on GitHub | Accepted |

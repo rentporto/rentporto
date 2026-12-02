@@ -16,16 +16,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import pt.rentporto.booking.pricing.domain.service.PriceRules;
 
 /**
  * Detailed price of a rental, immutable and valid for 15 minutes. Every line is stored, so the reservation and the
  * receipt never recalculate (ADR-14).
  *
- * <p>The base rate is the daily rate of the category, read when the quote is issued, times the days of the rental.
- * Seasons, the duration discount, extras, the coverage price and the fees come in RP-24.
+ * <p>The lines follow the mandatory rules of {@link PriceRules}, with the price list as it is when the quote is
+ * issued. Seasons, the duration discount and the extras come in RP-24.
  */
 @Entity
 @Table(name = "quotes", schema = "pricing")
@@ -107,11 +107,20 @@ public class Quote {
      * @param rental         what the customer wants to rent
      * @param rateCard       rate card of the category, as it is now
      * @param coverage       coverage chosen, as it is now
+     * @param fees           fees of the price list, as they are now
+     * @param airport        whether the pick-up or the return is at an airport station
      * @param now            current instant
      * @return the quote
      */
     public static Quote issue(
-            UUID id, String idempotencyKey, RentalRequest rental, RateCard rateCard, Coverage coverage, Instant now) {
+            UUID id,
+            String idempotencyKey,
+            RentalRequest rental,
+            RateCard rateCard,
+            Coverage coverage,
+            List<Fee> fees,
+            boolean airport,
+            Instant now) {
         Objects.requireNonNull(rental, "rental");
         if (!rental.categoryCode().equals(rateCard.categoryCode())) {
             throw new IllegalArgumentException("the rate card is of another category");
@@ -132,7 +141,7 @@ public class Quote {
         quote.rentalDays = rentalDays(Duration.between(rental.pickupAt(), rental.returnAt()));
         quote.driverAgeBand = rental.driverAgeBand();
         quote.coverage = coverage.code();
-        quote.lines.add(baseRate(rateCard.dailyRate(), quote.rentalDays));
+        quote.lines.addAll(PriceRules.lines(rental, quote.rentalDays, rateCard, coverage, fees, airport));
         Money subtotal = quote.lines.stream().map(QuoteLine::amount).reduce(Money.ZERO, Money::plus);
         Money vat = subtotal.times(VAT_RATE);
         quote.vatCents = vat.cents();
@@ -153,12 +162,6 @@ public class Quote {
         long minutes = duration.toMinutes();
         long days = minutes <= TOLERANCE_MINUTES ? 0 : Math.ceilDiv(minutes - TOLERANCE_MINUTES, MINUTES_PER_DAY);
         return Math.toIntExact(Math.max(1, days));
-    }
-
-    private static QuoteLine baseRate(Money dailyRate, int days) {
-        String description = String.format(Locale.ROOT, "%d %s at %d.%02d EUR per day",
-                days, days == 1 ? "day" : "days", dailyRate.cents() / 100, dailyRate.cents() % 100);
-        return QuoteLine.of(QuoteLineType.BASE_RATE, description, dailyRate.times(BigDecimal.valueOf(days)));
     }
 
     /**

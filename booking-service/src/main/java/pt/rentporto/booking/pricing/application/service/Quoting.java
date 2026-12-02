@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import pt.rentporto.booking.pricing.application.port.AirportStations;
 import pt.rentporto.booking.pricing.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.pricing.domain.exception.NoRateForCategoryException;
 import pt.rentporto.booking.pricing.domain.exception.UnknownCoverageException;
@@ -22,8 +23,9 @@ import pt.rentporto.booking.pricing.domain.repository.Quotes;
 import pt.rentporto.booking.pricing.domain.repository.RateCards;
 
 /**
- * Issues quotes with the price list as it is at that moment: a rate changed by the pricing manager applies to the
- * next quote, never to one already issued.
+ * Issues quotes with the price list as it is at that moment: a rate, coverage or fee changed by the pricing manager
+ * applies to the next quote, never to one already issued. The rules are the same at every station; only the airport
+ * fee depends on whether the pick-up or the return is at an airport station.
  */
 @Service
 public class Quoting {
@@ -31,6 +33,7 @@ public class Quoting {
     private final RateCards rateCards;
     private final PriceList priceList;
     private final Quotes quotes;
+    private final AirportStations airports;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
@@ -38,11 +41,13 @@ public class Quoting {
             RateCards rateCards,
             PriceList priceList,
             Quotes quotes,
+            AirportStations airports,
             Clock clock,
             PlatformTransactionManager transactionManager) {
         this.rateCards = rateCards;
         this.priceList = priceList;
         this.quotes = quotes;
+        this.airports = airports;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
     }
@@ -90,7 +95,9 @@ public class Quoting {
                 .orElseThrow(() -> new NoRateForCategoryException(rental.categoryCode()));
         Coverage coverage = priceList.coverage(rental.coverage())
                 .orElseThrow(() -> new UnknownCoverageException(rental.coverage().name()));
-        Quote quote = Quote.issue(UUID.randomUUID(), idempotencyKey, rental, rateCard, coverage, clock.instant());
+        boolean airport = airports.isAirport(rental.pickupStation()) || airports.isAirport(rental.returnStation());
+        Quote quote = Quote.issue(UUID.randomUUID(), idempotencyKey, rental, rateCard, coverage, priceList.fees(),
+                airport, clock.instant());
         quotes.add(quote);
         return quote;
     }
