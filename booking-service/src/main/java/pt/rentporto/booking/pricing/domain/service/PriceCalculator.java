@@ -1,12 +1,19 @@
 package pt.rentporto.booking.pricing.domain.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import pt.rentporto.booking.pricing.domain.model.ContractExtra;
+import pt.rentporto.booking.pricing.domain.model.ContractTerms;
 import pt.rentporto.booking.pricing.domain.model.Coverage;
 import pt.rentporto.booking.pricing.domain.model.DriverAgeBand;
+import pt.rentporto.booking.pricing.domain.model.Extra;
+import pt.rentporto.booking.pricing.domain.model.ExtraChoice;
 import pt.rentporto.booking.pricing.domain.model.Fee;
 import pt.rentporto.booking.pricing.domain.model.FeeCode;
 import pt.rentporto.booking.pricing.domain.model.Money;
@@ -15,11 +22,15 @@ import pt.rentporto.booking.pricing.domain.model.PriceLine;
 import pt.rentporto.booking.pricing.domain.model.PriceLineType;
 import pt.rentporto.booking.pricing.domain.model.PriceList;
 import pt.rentporto.booking.pricing.domain.model.RentalRequest;
+import pt.rentporto.booking.pricing.domain.model.Season;
 
 /**
  * Prices a rental, with the same rules at every station:
  * <ol>
- *   <li><b>Rate:</b> the daily rate of the category for each day.</li>
+ *   <li><b>Rate:</b> the daily rate of the category for each day, times the multiplier of the season of that day.
+ *       Days outside any season make a {@code BASE_RATE} line; each season makes a {@code SEASON} line.</li>
+ *   <li><b>Duration discount:</b> 10% of the rate lines for a rental of 7 or more days.</li>
+ *   <li><b>Extras:</b> the price per day of each unit, up to its cap for the whole rental.</li>
  *   <li><b>Coverage:</b> its price per day.</li>
  *   <li><b>Fees:</b> airport (pick-up or return at an airport station), one-way (another return station) and young
  *       driver (under 25 on the pick-up date), per day or once.</li>
@@ -32,6 +43,12 @@ public final class PriceCalculator {
     /** VAT rate in Portugal. */
     public static final BigDecimal VAT_RATE = new BigDecimal("0.23");
 
+    /** Discount on the rate for a long rental. */
+    public static final BigDecimal DURATION_DISCOUNT = new BigDecimal("0.10");
+
+    /** Days from which the duration discount applies. */
+    public static final int DURATION_DISCOUNT_DAYS = 7;
+
     /** Age from which a driver pays no young driver fee. */
     public static final int YOUNG_DRIVER_AGE = 25;
 
@@ -43,16 +60,29 @@ public final class PriceCalculator {
      *
      * @param request   what the customer asks
      * @param priceList price list of the category
-     * @return the lines, the VAT and the total
-     * @throws pt.rentporto.booking.pricing.domain.exception.NotInPriceListException if the coverage is not in the
-     *                                                                               price list
+     * @return the lines, the VAT, the total and the terms
+     * @throws pt.rentporto.booking.pricing.domain.exception.NotInPriceListException if an extra or the coverage
+     *                                                                               is not in the price list
      */
     public static Price price(RentalRequest request, PriceList priceList) {
         int days = request.period().days();
         DriverAgeBand ageBand = ageBand(request);
-        Money dailyRate = priceList.rateCard().dailyRate();
-        List<PriceLine> lines = new ArrayList<>();
-        lines.add(new PriceLine(PriceLineType.BASE_RATE, days + " days × " + dailyRate, dailyRate.times(days)));
+        List<PriceLine> lines = new ArrayList<>(rateLines(request, priceList, days));
+        Money rate = sum(lines);
+        if (days >= DURATION_DISCOUNT_DAYS) {
+            lines.add(new PriceLine(PriceLineType.DURATION_DISCOUNT,
+                    "10% off the rate for " + DURATION_DISCOUNT_DAYS + " or more days", rate.times(DURATION_DISCOUNT)));
+        }
+        List<ContractExtra> extras = new ArrayList<>();
+        for (ExtraChoice choice : request.extras()) {
+            Extra extra = priceList.extra(choice.code());
+            lines.add(new PriceLine(PriceLineType.EXTRA,
+                    extra.name() + " × " + choice.quantity() + ": " + days + " days × " + extra.pricePerDay()
+                            + ", up to " + extra.cap() + " each",
+                    extra.charge(days).times(choice.quantity())));
+            extras.add(new ContractExtra(
+                    extra.code(), extra.pricePerDay().times(choice.quantity()), extra.cap().times(choice.quantity())));
+        }
         Coverage coverage = priceList.coverage(request.coverage());
         lines.add(new PriceLine(PriceLineType.COVERAGE,
                 coverage.code() + " coverage: " + days + " days × " + coverage.pricePerDay(),
@@ -73,7 +103,27 @@ public final class PriceCalculator {
         }
         Money net = sum(lines);
         Money vat = net.times(VAT_RATE);
-        return new Price(days, ageBand, lines, vat, net.plus(vat));
+        ContractTerms terms = new ContractTerms(priceList.rateCard().dailyRate(), extras, coverage.code(),
+                coverage.excess(), coverage.deposit(), priceList.settings().fuelPricePerLitre(),
+                priceList.settings().refuellingFee());
+        return new Price(days, ageBand, lines, vat, net.plus(vat), terms);
+    }
+
+    private static List<PriceLine> rateLines(RentalRequest request, PriceList priceList, int days) {
+        Money dailyRate = priceList.rateCard().dailyRate();
+        Map<Optional<Season>, Integer> daysBySeason = new LinkedHashMap<>();
+        for (LocalDate date : request.period().chargedDates()) {
+            daysBySeason.merge(priceList.seasonOf(date), 1, Integer::sum);
+        }
+        List<PriceLine> lines = new ArrayList<>();
+        daysBySeason.forEach((season, count) -> lines.add(season
+                .map(s -> new PriceLine(PriceLineType.SEASON,
+                        s.name() + " season: " + count + " days × " + dailyRate + " × " + s.multiplier()
+                                .stripTrailingZeros().toPlainString(),
+                        dailyRate.times(count).times(s.multiplier())))
+                .orElseGet(() -> new PriceLine(PriceLineType.BASE_RATE,
+                        count + " days × " + dailyRate, dailyRate.times(count)))));
+        return lines;
     }
 
     private static Optional<PriceLine> fee(PriceList priceList, FeeCode code, int days, String description) {
@@ -102,10 +152,15 @@ public final class PriceCalculator {
     }
 
     private static Money sum(List<PriceLine> lines) {
-        Money sum = Money.ZERO;
+        Money charges = Money.ZERO;
+        Money discounts = Money.ZERO;
         for (PriceLine line : lines) {
-            sum = sum.plus(line.amount());
+            if (line.discount()) {
+                discounts = discounts.plus(line.amount());
+            } else {
+                charges = charges.plus(line.amount());
+            }
         }
-        return sum;
+        return charges.minus(discounts);
     }
 }
