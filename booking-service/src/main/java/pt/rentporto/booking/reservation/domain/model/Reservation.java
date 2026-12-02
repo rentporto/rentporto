@@ -24,7 +24,8 @@ import java.util.UUID;
 /**
  * Commitment to deliver a vehicle of a category, at a station, in a period. Its state is the state of the booking
  * saga (ADR-06), and it freezes the terms of the quote it booked (ADR-09). While it holds capacity, it occupies its
- * pick-up station from its first to its last day occupied (ADR-33).
+ * pick-up station from its first to its last day occupied; a one-way rental, until the Fleet counts its return
+ * (ADR-33).
  */
 @Entity
 @Table(schema = "reservation", name = "reservations")
@@ -110,6 +111,12 @@ public class Reservation {
     @Column(name = "payment_deadline", nullable = false, updatable = false)
     private Instant paymentDeadline;
 
+    @Column(name = "vehicle_returned_at")
+    private Instant vehicleReturnedAt;
+
+    @Column(name = "open_occupation_closed", nullable = false)
+    private boolean openOccupationClosed;
+
     protected Reservation() {
     }
 
@@ -151,6 +158,34 @@ public class Reservation {
         reservation.createdAt = Objects.requireNonNull(now, "now");
         reservation.paymentDeadline = now.plus(PAYMENT_WINDOW);
         return reservation;
+    }
+
+    /**
+     * Records that the vehicle was returned. A one-way rental keeps occupying its pick-up station until the Fleet
+     * publishes the capacity of that station after the return.
+     *
+     * @param returnedAt when the vehicle was returned
+     */
+    public void vehicleReturned(Instant returnedAt) {
+        if (vehicleReturnedAt == null) {
+            vehicleReturnedAt = Objects.requireNonNull(returnedAt, "returnedAt");
+        }
+    }
+
+    /**
+     * Stops counting the open occupation of a one-way rental, once its vehicle was returned and the Fleet has
+     * published a capacity of the pick-up station after the return (ADR-33).
+     *
+     * @param capacityChangedAt when the Fleet published the capacity of the pick-up station last
+     * @return {@code true} if the open occupation stops counting now, so its days must be released
+     */
+    public boolean closeOpenOccupation(Instant capacityChangedAt) {
+        if (!oneWay() || openOccupationClosed || vehicleReturnedAt == null
+                || !capacityChangedAt.isAfter(vehicleReturnedAt)) {
+            return false;
+        }
+        openOccupationClosed = true;
+        return true;
     }
 
     /**
@@ -224,5 +259,13 @@ public class Reservation {
 
     public Instant paymentDeadline() {
         return paymentDeadline;
+    }
+
+    public Instant vehicleReturnedAt() {
+        return vehicleReturnedAt;
+    }
+
+    public boolean openOccupationClosed() {
+        return openOccupationClosed;
     }
 }

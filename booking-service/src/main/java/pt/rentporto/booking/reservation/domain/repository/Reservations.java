@@ -1,5 +1,6 @@
 package pt.rentporto.booking.reservation.domain.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import pt.rentporto.booking.reservation.domain.exception.DuplicateReservationException;
@@ -21,6 +22,16 @@ public interface Reservations {
      * @return the reservation, if there is one
      */
     Optional<Reservation> withIdempotencyKey(UUID customerId, String idempotencyKey);
+
+    /**
+     * The one-way reservations of a pick-up station whose vehicle was returned, but whose open occupation still
+     * counts.
+     *
+     * @param pickupStation pick-up station
+     * @param categoryCode  category
+     * @return the reservations
+     */
+    List<Reservation> returnedWithOpenOccupation(String pickupStation, String categoryCode);
 
     /**
      * Tells whether a quote was already booked.

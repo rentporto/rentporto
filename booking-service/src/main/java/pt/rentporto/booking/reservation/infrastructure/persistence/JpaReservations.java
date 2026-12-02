@@ -1,6 +1,7 @@
 package pt.rentporto.booking.reservation.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
@@ -40,6 +41,19 @@ class JpaReservations implements Reservations {
                 .setParameter("idempotencyKey", idempotencyKey)
                 .getResultStream()
                 .findFirst();
+    }
+
+    @Override
+    public List<Reservation> returnedWithOpenOccupation(String pickupStation, String categoryCode) {
+        return entityManager.createQuery("""
+                        SELECT r FROM Reservation r
+                        WHERE r.pickupStation = :station AND r.categoryCode = :category
+                          AND r.pickupStation <> r.returnStation AND r.vehicleReturnedAt IS NOT NULL
+                          AND r.openOccupationClosed = false
+                        """, Reservation.class)
+                .setParameter("station", pickupStation)
+                .setParameter("category", categoryCode)
+                .getResultList();
     }
 
     @Override
