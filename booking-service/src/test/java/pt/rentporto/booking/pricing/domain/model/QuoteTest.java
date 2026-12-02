@@ -61,7 +61,9 @@ class QuoteTest {
     @Test
     void onlyTheKeyOfTheRequestThatIssuedItRepeatsIt() {
         Quote quote = Quote.issue(UUID.randomUUID(), "key-1", rental(PICKUP.plus(Duration.ofDays(2))),
-                RateCard.create(economy, Money.ofCents(4500), NOW), medium, List.of(), false, NOW);
+                new Prices(RateCard.create(economy, Money.ofCents(4500), NOW), medium, List.of(), List.of(),
+                        List.of()),
+                false, NOW);
 
         assertThat(quote.issuedWith("key-1")).isTrue();
         assertThat(quote.issuedWith("key-2")).isFalse();
@@ -74,10 +76,12 @@ class QuoteTest {
     }
 
     private Quote issue(RateCard rateCard, Instant returnAt) {
-        return Quote.issue(UUID.randomUUID(), null, rental(returnAt), rateCard, medium, List.of(), false, NOW);
+        return Quote.issue(UUID.randomUUID(), null, rental(returnAt),
+                new Prices(rateCard, medium, List.of(), List.of(), List.of()), false, NOW);
     }
 
     private static RentalRequest rental(Instant returnAt) {
-        return new RentalRequest("ECMR", "OPO", "OPO", PICKUP, returnAt, DriverAgeBand.STANDARD, CoverageCode.MEDIUM);
+        return new RentalRequest("ECMR", "OPO", "OPO", PICKUP, returnAt, LocalDate.of(2026, 7, 1),
+                DriverAgeBand.STANDARD, CoverageCode.MEDIUM, List.of());
     }
 }

@@ -3,6 +3,7 @@ package pt.rentporto.booking.pricing.api.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -21,15 +23,17 @@ import pt.rentporto.booking.pricing.application.service.PriceListManagement;
 import pt.rentporto.booking.pricing.domain.model.Money;
 import pt.rentporto.booking.testing.BookingServiceTest;
 import pt.rentporto.booking.testing.CategoryCodes;
+import pt.rentporto.web.testing.TestJwt;
 
 /**
- * Anyone gets a quote, without logging in, priced with the mandatory rules and the price list as it is when the quote
- * is issued.
+ * Anyone gets a quote, without logging in, priced with the rules and the price list as it is when the quote is
+ * issued: the rate by season, the duration discount, the extras up to their cap, the coverage and the fees.
  */
 @BookingServiceTest
 class QuotesTest {
 
     private static final LocalDate PICKUP = LocalDate.now().plusDays(30);
+    private static final String PRICING_MANAGER = TestJwt.bearer("precos", "PRICING_MANAGER");
 
     @Autowired
     private MockMvc mockMvc;
@@ -119,6 +123,74 @@ class QuotesTest {
                 .andExpect(jsonPath("$.code").value("NO_RATE_FOR_CATEGORY"));
     }
 
+    @Test
+    void eachDayOfAPeriodThatSpansTwoSeasonsUsesTheMultiplierOfItsSeason() throws Exception {
+        String code = withRate(4500);
+        replaceSeasons("""
+                [{"name":"Mid","from":"%s","to":"%s","multiplier":1.2},
+                 {"name":"High","from":"%s","to":"%s","multiplier":1.4}]
+                """.formatted(PICKUP.minusDays(10), PICKUP.plusDays(1), PICKUP.plusDays(2), PICKUP.plusDays(40)))
+                .andExpect(status().isOk());
+        try {
+            // 2 days in Mid, 2 in High: 4500×1.2×2 + 4500×1.4×2 + 1200×4 = 10800 + 12600 + 4800 = 28200;
+            // VAT 6486; total 34686
+            quote(code, 4, "MEDIUM", "[]")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.lines[*].type").value(contains("SEASON", "SEASON", "COVERAGE")))
+                    .andExpect(jsonPath("$.lines[*].amount.amountCents").value(contains(10800, 12600, 4800)))
+                    .andExpect(jsonPath("$.total.amountCents").value(34686));
+        } finally {
+            replaceSeasons("[]").andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void aRentalOf7DaysTakes10PercentOffTheRateAndTheExtrasStayWithinTheirCap() throws Exception {
+        String code = withRate(4500);
+
+        // 4500×7 = 31500; discount 3150; child seat × 2: min(500×7, 2500) × 2 = 5000; coverage 1200×7 = 8400;
+        // 31500 − 3150 + 5000 + 8400 = 41750; VAT 9602.50 → 9603; total 51353
+        quote(code, 7, "MEDIUM", """
+                [{"code":"CHILD_SEAT","quantity":2}]""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[*].type")
+                        .value(contains("BASE_RATE", "DURATION_DISCOUNT", "EXTRA", "COVERAGE")))
+                .andExpect(jsonPath("$.lines[*].amount.amountCents").value(contains(31500, 3150, 5000, 8400)))
+                .andExpect(jsonPath("$.vat.amountCents").value(9603))
+                .andExpect(jsonPath("$.total.amountCents").value(51353));
+    }
+
+    @Test
+    void theExcessAndTheDepositAreThoseOfTheCoverageChosen() throws Exception {
+        String code = withRate(4500);
+
+        quote(code, 3, "BASIC", "[]")
+                .andExpect(jsonPath("$.excess.amountCents").value(150000))
+                .andExpect(jsonPath("$.securityDeposit.amountCents").value(120000));
+        quote(code, 3, "FULL", "[]")
+                .andExpect(jsonPath("$.lines[1].amount.amountCents").value(7500))
+                .andExpect(jsonPath("$.excess.amountCents").value(0))
+                .andExpect(jsonPath("$.securityDeposit.amountCents").value(20000));
+    }
+
+    @Test
+    void anExtraThatIsNotOfferedOrChosenTwiceIsRejected() throws Exception {
+        String code = withRate(4500);
+
+        quote(code, 3, "MEDIUM", """
+                [{"code":"SNOW_CHAINS","quantity":1}]""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("UNKNOWN_EXTRA"));
+        quote(code, 3, "MEDIUM", """
+                [{"code":"GPS","quantity":1},{"code":"GPS","quantity":2}]""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_CODE"));
+        quote(code, 3, "MEDIUM", """
+                [{"code":"GPS","quantity":0}]""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
     private String withRate(long cents) {
         String code = CategoryCodes.unique();
         fleet.categoryChanged(code, "Group Q - Test", Instant.now());
@@ -128,16 +200,33 @@ class QuotesTest {
 
     private ResultActions quote(String code, String pickupStation, String returnStation, String birthDate,
             String idempotencyKey) throws Exception {
+        return quote(code, pickupStation, returnStation, birthDate, idempotencyKey, 3, "MEDIUM", "[]");
+    }
+
+    private ResultActions quote(String code, int days, String coverage, String extras) throws Exception {
+        return quote(code, "CMP", "CMP", "1990-05-20", null, days, coverage, extras);
+    }
+
+    private ResultActions quote(String code, String pickupStation, String returnStation, String birthDate,
+            String idempotencyKey, int days, String coverage, String extras) throws Exception {
         MockHttpServletRequestBuilder request = post("/quotes")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"categoryCode":"%s","pickupStation":"%s","returnStation":"%s",
                          "rentalPeriod":{"pickupAt":"%sT09:00:00Z","returnAt":"%sT09:30:00Z"},
-                         "driverBirthDate":"%s","extras":[],"coverage":"MEDIUM"}
-                        """.formatted(code, pickupStation, returnStation, PICKUP, PICKUP.plusDays(3), birthDate));
+                         "driverBirthDate":"%s","extras":%s,"coverage":"%s"}
+                        """.formatted(code, pickupStation, returnStation, PICKUP, PICKUP.plusDays(days), birthDate,
+                        extras, coverage));
         if (idempotencyKey != null) {
             request.header("Idempotency-Key", idempotencyKey);
         }
         return mockMvc.perform(request);
+    }
+
+    private ResultActions replaceSeasons(String seasons) throws Exception {
+        return mockMvc.perform(put("/seasons")
+                .header(HttpHeaders.AUTHORIZATION, PRICING_MANAGER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(seasons));
     }
 }
