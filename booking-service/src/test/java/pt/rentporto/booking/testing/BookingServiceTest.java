@@ -33,7 +33,7 @@ import pt.rentporto.web.testing.TestJwtDecoder;
         "management.tracing.export.zipkin.enabled=false"})
 @AutoConfigureMockMvc
 @Import({TestJwtDecoder.class, MessagingContainers.class, MessagingRecords.class, TestFleet.class,
-        BookingServiceTest.TestClock.class})
+        TestBookings.class, BookingServiceTest.TestClock.class})
 @EnableWireMock(@ConfigureWireMock(name = "customer-service", baseUrlProperties = "rentporto.services.customer"))
 public @interface BookingServiceTest {
 
