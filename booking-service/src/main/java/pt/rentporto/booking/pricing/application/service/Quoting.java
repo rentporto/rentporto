@@ -1,0 +1,97 @@
+package pt.rentporto.booking.pricing.application.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import pt.rentporto.booking.pricing.domain.exception.IdempotencyKeyTakenException;
+import pt.rentporto.booking.pricing.domain.exception.NoRateForCategoryException;
+import pt.rentporto.booking.pricing.domain.exception.UnknownCoverageException;
+import pt.rentporto.booking.pricing.domain.model.Coverage;
+import pt.rentporto.booking.pricing.domain.model.CoverageCode;
+import pt.rentporto.booking.pricing.domain.model.DriverAgeBand;
+import pt.rentporto.booking.pricing.domain.model.Quote;
+import pt.rentporto.booking.pricing.domain.model.RateCard;
+import pt.rentporto.booking.pricing.domain.model.RentalRequest;
+import pt.rentporto.booking.pricing.domain.repository.PriceList;
+import pt.rentporto.booking.pricing.domain.repository.Quotes;
+import pt.rentporto.booking.pricing.domain.repository.RateCards;
+
+/**
+ * Issues quotes with the price list as it is at that moment: a rate changed by the pricing manager applies to the
+ * next quote, never to one already issued.
+ */
+@Service
+public class Quoting {
+
+    private final RateCards rateCards;
+    private final PriceList priceList;
+    private final Quotes quotes;
+    private final Clock clock;
+    private final TransactionTemplate transaction;
+
+    Quoting(
+            RateCards rateCards,
+            PriceList priceList,
+            Quotes quotes,
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
+        this.rateCards = rateCards;
+        this.priceList = priceList;
+        this.quotes = quotes;
+        this.clock = clock;
+        this.transaction = new TransactionTemplate(transactionManager);
+    }
+
+    /**
+     * Issues a quote. A request that repeats the idempotency key of an earlier one gets that quote.
+     *
+     * @param idempotencyKey  key of the request, or {@code null}
+     * @param categoryCode    ACRISS code of the category
+     * @param pickupStation   code of the pick-up station
+     * @param returnStation   code of the return station
+     * @param pickupAt        pick-up instant
+     * @param returnAt        return instant
+     * @param driverBirthDate date of birth of the driver
+     * @param coverage        coverage chosen
+     * @return the quote
+     * @throws NoRateForCategoryException if the category has no rate
+     * @throws UnknownCoverageException   if the coverage is not offered
+     */
+    public Quote quote(
+            String idempotencyKey,
+            String categoryCode,
+            String pickupStation,
+            String returnStation,
+            Instant pickupAt,
+            Instant returnAt,
+            LocalDate driverBirthDate,
+            CoverageCode coverage) {
+        LocalDate pickupDay = LocalDate.ofInstant(pickupAt, clock.getZone());
+        RentalRequest rental = new RentalRequest(categoryCode, pickupStation, returnStation, pickupAt, returnAt,
+                DriverAgeBand.of(driverBirthDate, pickupDay), coverage);
+        try {
+            return transaction.execute(status -> issueOnce(idempotencyKey, rental));
+        } catch (IdempotencyKeyTakenException e) {
+            return transaction.execute(status -> issueOnce(idempotencyKey, rental));
+        }
+    }
+
+    private Quote issueOnce(String idempotencyKey, RentalRequest rental) {
+        Optional<Quote> existing = Optional.ofNullable(idempotencyKey).flatMap(quotes::withIdempotencyKey);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        RateCard rateCard = rateCards.of(rental.categoryCode())
+                .orElseThrow(() -> new NoRateForCategoryException(rental.categoryCode()));
+        Coverage coverage = priceList.coverage(rental.coverage())
+                .orElseThrow(() -> new UnknownCoverageException(rental.coverage().name()));
+        Quote quote = Quote.issue(UUID.randomUUID(), idempotencyKey, rental, rateCard, coverage, clock.instant());
+        quotes.add(quote);
+        return quote;
+    }
+}

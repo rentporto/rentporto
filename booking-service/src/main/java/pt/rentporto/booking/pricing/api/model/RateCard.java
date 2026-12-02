@@ -11,4 +11,8 @@ import pt.rentporto.events.Money;
  * @param dailyRate    price per 24-hour day, before seasons and discounts
  */
 public record RateCard(@NotNull @Pattern(regexp = "[A-Z]{4}") String categoryCode, @NotNull Money dailyRate) {
+
+    public static RateCard from(pt.rentporto.booking.pricing.domain.model.RateCard rateCard) {
+        return new RateCard(rateCard.categoryCode(), Amounts.toApi(rateCard.dailyRate()));
+    }
 }

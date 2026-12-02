@@ -13,4 +13,13 @@ import pt.rentporto.events.Money;
  * @param cap         maximum charged for the whole rental
  */
 public record Extra(@NotBlank String code, @NotBlank String name, @NotNull Money pricePerDay, @NotNull Money cap) {
+
+    public static Extra from(pt.rentporto.booking.pricing.domain.model.Extra extra) {
+        return new Extra(extra.code(), extra.name(), Amounts.toApi(extra.pricePerDay()), Amounts.toApi(extra.cap()));
+    }
+
+    public pt.rentporto.booking.pricing.domain.model.Extra toDomain() {
+        return pt.rentporto.booking.pricing.domain.model.Extra.of(
+                code, name, Amounts.toDomain(pricePerDay), Amounts.toDomain(cap));
+    }
 }

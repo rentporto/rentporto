@@ -108,8 +108,8 @@ class AuthorizationTest {
 
     @Test
     void thePublicEndpointsOfTheCatalogueNeedNoToken() throws Exception {
-        mockMvc.perform(get("/extras")).andExpect(status().isNotImplemented());
-        mockMvc.perform(get("/coverages")).andExpect(status().isNotImplemented());
+        mockMvc.perform(get("/extras")).andExpect(status().isOk());
+        mockMvc.perform(get("/coverages")).andExpect(status().isOk());
         mockMvc.perform(get("/availability")
                         .param("pickupStation", "OPO")
                         .param("returnStation", "OPO")

@@ -54,7 +54,7 @@ public interface PriceListApi {
      * @return the stored seasons
      */
     @PutMapping("/seasons")
-    List<Season> replaceSeasons(@RequestBody List<@Valid Season> seasons);
+    List<Season> replaceSeasons(@Valid @RequestBody List<@Valid Season> seasons);
 
     /**
      * Reads the fees. Roles: PRICING_MANAGER.
@@ -71,7 +71,7 @@ public interface PriceListApi {
      * @return the stored fees
      */
     @PutMapping("/fees")
-    List<Fee> replaceFees(@RequestBody List<@Valid Fee> fees);
+    List<Fee> replaceFees(@Valid @RequestBody List<@Valid Fee> fees);
 
     /**
      * Reads the extras a customer can add to a quote. Public.
@@ -89,7 +89,7 @@ public interface PriceListApi {
      * @return the stored extras
      */
     @PutMapping("/extras")
-    List<Extra> replaceExtras(@RequestBody List<@Valid Extra> extras);
+    List<Extra> replaceExtras(@Valid @RequestBody List<@Valid Extra> extras);
 
     /**
      * Reads the coverages a customer can choose. Public.
@@ -107,5 +107,5 @@ public interface PriceListApi {
      * @return the stored coverages
      */
     @PutMapping("/coverages")
-    List<Coverage> replaceCoverages(@RequestBody List<@Valid Coverage> coverages);
+    List<Coverage> replaceCoverages(@Valid @RequestBody List<@Valid Coverage> coverages);
 }
