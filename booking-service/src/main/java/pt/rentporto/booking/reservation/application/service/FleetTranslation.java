@@ -23,11 +23,14 @@ public class FleetTranslation {
 
     private final CategoryViews categories;
     private final CapacityViews capacity;
+    private final OpenOccupations openOccupations;
     private final Clock clock;
 
-    FleetTranslation(CategoryViews categories, CapacityViews capacity, Clock clock) {
+    FleetTranslation(CategoryViews categories, CapacityViews capacity, OpenOccupations openOccupations,
+            Clock clock) {
         this.categories = categories;
         this.capacity = capacity;
+        this.openOccupations = openOccupations;
         this.clock = clock;
     }
 
@@ -46,8 +49,9 @@ public class FleetTranslation {
     }
 
     /**
-     * Takes the capacity the Fleet published for a category at a station, from today on. A capacity older than the
-     * one already taken does not change anything.
+     * Takes the capacity the Fleet published for a category at a station, from today on, and closes the open
+     * occupations of the one-way rentals returned before it. A capacity older than the one already taken does not
+     * change anything.
      *
      * @param stationCode  station
      * @param categoryCode category
@@ -61,5 +65,6 @@ public class FleetTranslation {
         for (CapacityView day : capacity.lockFrom(stationCode, categoryCode, today)) {
             day.changeCapacity(newCapacity, changedAt);
         }
+        openOccupations.capacityPublished(stationCode, categoryCode, changedAt);
     }
 }
