@@ -37,3 +37,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-29](0029-simulated-payments.md) | Payments with a simulated provider and test cards, instead of Stripe | Accepted |
 | [ADR-30](0030-package-organisation.md) | Package organisation by kind of file in every layer, in the shared libraries and in the tests | Accepted |
 | [ADR-31](0031-module-schemas-and-event-registry.md) | Module schemas migrated by Flyway and the event publication registry in JPA | Accepted |
+| [ADR-32](0032-price-list-and-quotes.md) | Price list edited through the API and immutable quotes read by the other modules | Accepted |

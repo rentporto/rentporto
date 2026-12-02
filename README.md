@@ -6,9 +6,9 @@ RentPorto is the platform of a car-rental company in Porto, migrated from a modu
 database to six Spring Boot microservices, one per bounded context or group of contexts. There is no frontend: every
 interaction goes through the REST API ([ADR-13](docs/adr/0013-no-frontend.md)).
 
-> **Status:** the auth, customer, fleet, rental and notification services are implemented. The booking-service
-> (reservations, pricing and payments) publishes its complete API contract, but its endpoints still answer
-> `501 Not Implemented`.
+> **Status:** the auth, customer, fleet, rental and notification services are implemented. In the booking-service,
+> the pricing module (price list and quotes) is implemented; the reservation and payment modules publish their API
+> contract, but their endpoints still answer `501 Not Implemented`.
 
 - [Overview](#overview)
 - [Architecture](#architecture)
@@ -85,7 +85,7 @@ flowchart LR
 | `auth-service` | 8081 | Identity and Access | Implemented |
 | `customer-service` | 8082 | Customers | Implemented |
 | `fleet-service` | 8083 | Fleet | Implemented |
-| `booking-service` | 8084 | Reservations, Pricing, Payments | API contract only |
+| `booking-service` | 8084 | Reservations, Pricing, Payments | Pricing implemented |
 | `rental-service` | 8085 | Rental | Implemented |
 | `notification-service` | 8086 | Notifications | Implemented |
 | `config-server` | 8888 | — | Implemented |
@@ -121,7 +121,7 @@ into six services:
 | Customers | customer-service | `Customer`, `TaxNumber`, `DriverLicense`, `DriverProfile` | Customer profile and driver eligibility |
 | Fleet | fleet-service | `Vehicle`, `VehicleCategory`, `Station`, `Transfer`, `VehicleAssignment`, `AcrissCode`, `LicensePlate` | Categories, vehicles and their status, station capacity, transfers, assigning a vehicle at pick-up |
 | Reservations | booking-service `reservation` | Reservation (planned) | Availability, the reservation saga, expiry and no-shows |
-| Pricing | booking-service `pricing` | Rate cards, seasons, fees, extras, coverages | Quotes |
+| Pricing | booking-service `pricing` | `RateCard`, `Season`, `Fee`, `Extra`, `Coverage`, `Quote`, `Money` | Price list and quotes, priced by `PriceCalculator` ([ADR-14](docs/adr/0014-amounts-and-rounding.md)) |
 | Payments | booking-service `payment` | Payments, deposits, refunds, receipts | Charging a simulated payment provider ([ADR-29](docs/adr/0029-simulated-payments.md)) |
 | Rental | rental-service | `RentalAgreement`, `ContractTerms`, `ReturnInspection`, `Settlement`, `Money` | Pick-up, return inspection, extra charges, settlement |
 | Notifications | notification-service | `Notification`, `Recipient`, `PickupReminder` | Customer emails and pick-up reminders |
