@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -19,17 +20,14 @@ class QuoteTest {
             Coverage.of(CoverageCode.MEDIUM, Money.ofCents(1200), Money.ofCents(100000), Money.ofCents(60000));
 
     @Test
-    void theBaseRateIsTheDailyRateTimesTheDaysAndTheVatIsRoundedOnceOnTheSum() {
+    void theVatIsRoundedOnceOnTheSumOfTheLines() {
+        // 4555×3 + 1200×3 = 13665 + 3600 = 17265; VAT 3970.95 → 3971; total 21236
         Quote quote = issue(RateCard.create(economy, Money.ofCents(4555), NOW), PICKUP.plus(Duration.ofDays(3)));
 
         assertThat(quote.rentalDays()).isEqualTo(3);
-        assertThat(quote.lines()).singleElement().satisfies(line -> {
-            assertThat(line.type()).isEqualTo(QuoteLineType.BASE_RATE);
-            assertThat(line.amount()).isEqualTo(Money.ofCents(13665));
-            assertThat(line.description()).isEqualTo("3 days at 45.55 EUR per day");
-        });
-        assertThat(quote.vat()).isEqualTo(Money.ofCents(3143));
-        assertThat(quote.total()).isEqualTo(Money.ofCents(16808));
+        assertThat(quote.lines()).extracting(QuoteLine::amountCents).containsExactly(13665L, 3600L);
+        assertThat(quote.vat()).isEqualTo(Money.ofCents(3971));
+        assertThat(quote.total()).isEqualTo(Money.ofCents(21236));
     }
 
     @Test
@@ -63,7 +61,7 @@ class QuoteTest {
     @Test
     void onlyTheKeyOfTheRequestThatIssuedItRepeatsIt() {
         Quote quote = Quote.issue(UUID.randomUUID(), "key-1", rental(PICKUP.plus(Duration.ofDays(2))),
-                RateCard.create(economy, Money.ofCents(4500), NOW), medium, NOW);
+                RateCard.create(economy, Money.ofCents(4500), NOW), medium, List.of(), false, NOW);
 
         assertThat(quote.issuedWith("key-1")).isTrue();
         assertThat(quote.issuedWith("key-2")).isFalse();
@@ -76,7 +74,7 @@ class QuoteTest {
     }
 
     private Quote issue(RateCard rateCard, Instant returnAt) {
-        return Quote.issue(UUID.randomUUID(), null, rental(returnAt), rateCard, medium, NOW);
+        return Quote.issue(UUID.randomUUID(), null, rental(returnAt), rateCard, medium, List.of(), false, NOW);
     }
 
     private static RentalRequest rental(Instant returnAt) {
