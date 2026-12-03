@@ -40,6 +40,9 @@ class AuthenticationTest {
     @InjectWireMock("fleet-service")
     private WireMockServer fleet;
 
+    @InjectWireMock("booking-service")
+    private WireMockServer booking;
+
     @BeforeEach
     void setUp() {
         Jwks.publish(auth);
@@ -71,6 +74,16 @@ class AuthenticationTest {
         mockMvc.perform(get("/api/v1/customers/me")
                         .header(HttpHeaders.AUTHORIZATION, TestJwt.bearer("ana", "CUSTOMER")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void aQuoteIsReadWithoutATokenButTheOtherQuoteRoutesStayProtected() throws Exception {
+        booking.stubFor(WireMock.get(WireMock.urlPathMatching("/quotes/.+")).willReturn(ok()));
+
+        mockMvc.perform(get("/api/v1/quotes/7d9f2c4e-1b3a-4c5d-8e6f-0a1b2c3d4e5f")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/quotes")).andExpect(status().isUnauthorized());
+
+        booking.verify(1, WireMock.getRequestedFor(urlPathEqualTo("/quotes/7d9f2c4e-1b3a-4c5d-8e6f-0a1b2c3d4e5f")));
     }
 
     @Test

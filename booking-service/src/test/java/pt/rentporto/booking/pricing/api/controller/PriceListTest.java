@@ -212,7 +212,7 @@ class PriceListTest {
 
         replace("/coverages", INITIAL_COVERAGES.replace("60000", "70000")).andExpect(status().isOk());
         quote(code).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.securityDeposit.amountCents").value(70000));
+                .andExpect(jsonPath("$.contractTerms.deposit.amountCents").value(70000));
 
         replace("/coverages", INITIAL_COVERAGES).andExpect(status().isOk());
     }

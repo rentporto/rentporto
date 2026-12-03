@@ -24,6 +24,7 @@ import pt.rentporto.booking.pricing.domain.model.ExtraChoice;
 import pt.rentporto.booking.pricing.domain.model.Fee;
 import pt.rentporto.booking.pricing.domain.model.FeeBasis;
 import pt.rentporto.booking.pricing.domain.model.FeeCode;
+import pt.rentporto.booking.pricing.domain.model.FuelCharges;
 import pt.rentporto.booking.pricing.domain.model.Money;
 import pt.rentporto.booking.pricing.domain.model.Prices;
 import pt.rentporto.booking.pricing.domain.model.PublishedCategory;
@@ -53,6 +54,8 @@ class PriceRulesTest {
     private static final List<Extra> EXTRAS = List.of(
             Extra.of("CHILD_SEAT", "Child seat", Money.ofCents(500), Money.ofCents(2500)),
             Extra.of("GPS", "GPS navigator", Money.ofCents(700), Money.ofCents(3500)));
+
+    private static final FuelCharges FUEL = new FuelCharges(Money.ofCents(215), Money.ofCents(2500));
 
     private static final List<Season> SEASONS = List.of(
             Season.of("Mid", LocalDate.of(2026, 6, 15), LocalDate.of(2026, 6, 30), new BigDecimal("1.2")),
@@ -237,7 +240,7 @@ class PriceRulesTest {
                 LocalDate.of(2026, 7, 1), DriverAgeBand.STANDARD, CoverageCode.FULL, List.of());
 
         Quote quote = Quote.issue(UUID.randomUUID(), null, rental,
-                new Prices(RateCard.create(economy, Money.ofCents(4500), NOW), full, FEES, List.of(), EXTRAS),
+                new Prices(RateCard.create(economy, Money.ofCents(4500), NOW), full, FEES, List.of(), EXTRAS, FUEL),
                 false, NOW);
 
         assertThat(quote.coverage()).isEqualTo(CoverageCode.FULL);
@@ -259,7 +262,7 @@ class PriceRulesTest {
                 pickupAt.plus(Duration.ofDays(days)), LocalDate.ofInstant(pickupAt, ZoneOffset.UTC), band, coverage,
                 extras);
         Prices prices = new Prices(RateCard.create(economy, Money.ofCents(rate), NOW), coverages(coverage), fees,
-                seasons, EXTRAS);
+                seasons, EXTRAS, FUEL);
         return Quote.issue(UUID.randomUUID(), null, rental, prices, "OPO".equals(pickup) || "OPO".equals(dropOff), NOW);
     }
 

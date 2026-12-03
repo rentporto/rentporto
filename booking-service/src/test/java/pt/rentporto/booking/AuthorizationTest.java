@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -57,6 +58,7 @@ class AuthorizationTest {
     @Test
     void thePricingEndpointsAllowTheRolesOfTheCatalogue() {
         assertThat(AllowedRoles.of(() -> quotes.createQuote(null, null))).hasSameElementsAs(TestJwt.ROLES);
+        assertThat(AllowedRoles.of(() -> quotes.quote(null))).hasSameElementsAs(TestJwt.ROLES);
         assertThat(AllowedRoles.of(() -> priceList.rateCard(null))).containsExactly("PRICING_MANAGER");
         assertThat(AllowedRoles.of(() -> priceList.saveRateCard(null, null))).containsExactly("PRICING_MANAGER");
         assertThat(AllowedRoles.of(() -> priceList.seasons())).containsExactly("PRICING_MANAGER");
@@ -110,6 +112,7 @@ class AuthorizationTest {
     void thePublicEndpointsOfTheCatalogueNeedNoToken() throws Exception {
         mockMvc.perform(get("/extras")).andExpect(status().isOk());
         mockMvc.perform(get("/coverages")).andExpect(status().isOk());
+        mockMvc.perform(get("/quotes/" + UUID.randomUUID())).andExpect(status().isNotFound());
         mockMvc.perform(get("/availability")
                         .param("pickupStation", "OPO")
                         .param("returnStation", "OPO")

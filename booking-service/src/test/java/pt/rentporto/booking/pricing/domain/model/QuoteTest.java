@@ -15,6 +15,8 @@ class QuoteTest {
     private static final Instant NOW = Instant.parse("2026-06-01T10:00:00Z");
     private static final Instant PICKUP = Instant.parse("2026-07-01T09:00:00Z");
 
+    private static final FuelCharges FUEL = new FuelCharges(Money.ofCents(215), Money.ofCents(2500));
+
     private final PublishedCategory economy = PublishedCategory.publish("ECMR", "Group B - Economy", NOW);
     private final Coverage medium =
             Coverage.of(CoverageCode.MEDIUM, Money.ofCents(1200), Money.ofCents(100000), Money.ofCents(60000));
@@ -42,6 +44,36 @@ class QuoteTest {
     }
 
     @Test
+    void theContractTermsFreezeTheDailyRateTheExtrasTheCoverageAndTheFuelCharges() {
+        Extra childSeat = Extra.of("CHILD_SEAT", "Child seat", Money.ofCents(500), Money.ofCents(2500));
+        RentalRequest rental = new RentalRequest("ECMR", "OPO", "OPO", PICKUP, PICKUP.plus(Duration.ofDays(3)),
+                LocalDate.of(2026, 7, 1), DriverAgeBand.STANDARD, CoverageCode.MEDIUM,
+                List.of(new ExtraChoice("CHILD_SEAT", 2)));
+        RateCard rateCard = RateCard.create(economy, Money.ofCents(4500), NOW);
+
+        Quote quote = Quote.issue(UUID.randomUUID(), null, rental,
+                new Prices(rateCard, medium, List.of(), List.of(), List.of(childSeat), FUEL), false, NOW);
+        rateCard.change(Money.ofCents(9900), NOW);
+
+        assertThat(quote.contractTerms()).isEqualTo(new ContractTerms(
+                Money.ofCents(4500),
+                List.of(new ContractExtra("CHILD_SEAT", 500, 2500, 2)),
+                CoverageCode.MEDIUM,
+                Money.ofCents(100000),
+                Money.ofCents(60000),
+                Money.ofCents(215),
+                Money.ofCents(2500)));
+    }
+
+    @Test
+    void aQuoteExpiresFifteenMinutesAfterItIsIssued() {
+        Quote quote = issue(RateCard.create(economy, Money.ofCents(4500), NOW), PICKUP.plus(Duration.ofDays(1)));
+
+        assertThat(quote.isExpiredAt(NOW.plus(Duration.ofMinutes(15)).minusMillis(1))).isFalse();
+        assertThat(quote.isExpiredAt(NOW.plus(Duration.ofMinutes(15)))).isTrue();
+    }
+
+    @Test
     void eachStartedDayIsChargedAfterAToleranceOfFiftyNineMinutesAndAtLeastOne() {
         assertThat(Quote.rentalDays(Duration.ofMinutes(30))).isEqualTo(1);
         assertThat(Quote.rentalDays(Duration.ofDays(1))).isEqualTo(1);
@@ -62,7 +94,7 @@ class QuoteTest {
     void onlyTheKeyOfTheRequestThatIssuedItRepeatsIt() {
         Quote quote = Quote.issue(UUID.randomUUID(), "key-1", rental(PICKUP.plus(Duration.ofDays(2))),
                 new Prices(RateCard.create(economy, Money.ofCents(4500), NOW), medium, List.of(), List.of(),
-                        List.of()),
+                        List.of(), FUEL),
                 false, NOW);
 
         assertThat(quote.issuedWith("key-1")).isTrue();
@@ -77,7 +109,7 @@ class QuoteTest {
 
     private Quote issue(RateCard rateCard, Instant returnAt) {
         return Quote.issue(UUID.randomUUID(), null, rental(returnAt),
-                new Prices(rateCard, medium, List.of(), List.of(), List.of()), false, NOW);
+                new Prices(rateCard, medium, List.of(), List.of(), List.of(), FUEL), false, NOW);
     }
 
     private static RentalRequest rental(Instant returnAt) {

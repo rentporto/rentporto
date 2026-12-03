@@ -2,15 +2,19 @@ package pt.rentporto.booking.pricing.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -18,16 +22,28 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import pt.rentporto.booking.pricing.application.service.FleetCategories;
 import pt.rentporto.booking.pricing.application.service.PriceListManagement;
+import pt.rentporto.booking.pricing.domain.model.Coverage;
+import pt.rentporto.booking.pricing.domain.model.CoverageCode;
+import pt.rentporto.booking.pricing.domain.model.DriverAgeBand;
+import pt.rentporto.booking.pricing.domain.model.FuelCharges;
 import pt.rentporto.booking.pricing.domain.model.Money;
+import pt.rentporto.booking.pricing.domain.model.Prices;
+import pt.rentporto.booking.pricing.domain.model.PublishedCategory;
+import pt.rentporto.booking.pricing.domain.model.Quote;
+import pt.rentporto.booking.pricing.domain.model.RateCard;
+import pt.rentporto.booking.pricing.domain.model.RentalRequest;
+import pt.rentporto.booking.pricing.domain.repository.Quotes;
 import pt.rentporto.booking.testing.BookingServiceTest;
 import pt.rentporto.booking.testing.CategoryCodes;
 import pt.rentporto.web.testing.TestJwt;
 
 /**
  * Anyone gets a quote, without logging in, priced with the rules and the price list as it is when the quote is
- * issued: the rate by season, the duration discount, the extras up to their cap, the coverage and the fees.
+ * issued: the rate by season, the duration discount, the extras up to their cap, the coverage and the fees. The quote
+ * keeps those values and its contract terms, and can be read again until it expires 15 minutes later.
  */
 @BookingServiceTest
 class QuotesTest {
@@ -43,6 +59,12 @@ class QuotesTest {
 
     @Autowired
     private PriceListManagement priceList;
+
+    @Autowired
+    private Quotes quotes;
+
+    @Autowired
+    private TransactionTemplate transaction;
 
     @Test
     void aQuoteHasTheRateTheCoverageTheFeesThatApplyTheVatAndExpiresInFifteenMinutes() throws Exception {
@@ -63,8 +85,13 @@ class QuotesTest {
                 .andExpect(jsonPath("$.lines[0].description").value("Daily rate, 3 days at 45.00 EUR per day"))
                 .andExpect(jsonPath("$.vat.amountCents").value(5428))
                 .andExpect(jsonPath("$.total.amountCents").value(29028))
-                .andExpect(jsonPath("$.excess.amountCents").value(100000))
-                .andExpect(jsonPath("$.securityDeposit.amountCents").value(60000))
+                .andExpect(jsonPath("$.contractTerms.dailyRate.amountCents").value(4500))
+                .andExpect(jsonPath("$.contractTerms.extras.length()").value(0))
+                .andExpect(jsonPath("$.contractTerms.coverage").value("MEDIUM"))
+                .andExpect(jsonPath("$.contractTerms.excess.amountCents").value(100000))
+                .andExpect(jsonPath("$.contractTerms.deposit.amountCents").value(60000))
+                .andExpect(jsonPath("$.contractTerms.fuelPricePerLitre.amountCents").value(215))
+                .andExpect(jsonPath("$.contractTerms.refuellingFee.amountCents").value(2500))
                 .andReturn().getResponse().getContentAsString();
 
         OffsetDateTime expiresAt = OffsetDateTime.parse(JsonPath.read(body, "$.expiresAt"));
@@ -165,12 +192,12 @@ class QuotesTest {
         String code = withRate(4500);
 
         quote(code, 3, "BASIC", "[]")
-                .andExpect(jsonPath("$.excess.amountCents").value(150000))
-                .andExpect(jsonPath("$.securityDeposit.amountCents").value(120000));
+                .andExpect(jsonPath("$.contractTerms.excess.amountCents").value(150000))
+                .andExpect(jsonPath("$.contractTerms.deposit.amountCents").value(120000));
         quote(code, 3, "FULL", "[]")
                 .andExpect(jsonPath("$.lines[1].amount.amountCents").value(7500))
-                .andExpect(jsonPath("$.excess.amountCents").value(0))
-                .andExpect(jsonPath("$.securityDeposit.amountCents").value(20000));
+                .andExpect(jsonPath("$.contractTerms.excess.amountCents").value(0))
+                .andExpect(jsonPath("$.contractTerms.deposit.amountCents").value(20000));
     }
 
     @Test
@@ -189,6 +216,65 @@ class QuotesTest {
                 [{"code":"GPS","quantity":0}]""")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void theContractTermsCarryTheExtrasChosenWithTheirPriceCapAndUnits() throws Exception {
+        String code = withRate(4500);
+
+        quote(code, 3, "FULL", """
+                [{"code":"CHILD_SEAT","quantity":2}]""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contractTerms.extras[0].code").value("CHILD_SEAT"))
+                .andExpect(jsonPath("$.contractTerms.extras[0].pricePerDay.amountCents").value(500))
+                .andExpect(jsonPath("$.contractTerms.extras[0].cap.amountCents").value(2500))
+                .andExpect(jsonPath("$.contractTerms.extras[0].quantity").value(2))
+                .andExpect(jsonPath("$.contractTerms.coverage").value("FULL"));
+    }
+
+    @Test
+    void anIssuedQuoteKeepsItsValuesWhenTheRateCardChanges() throws Exception {
+        String code = withRate(4500);
+        String issued = quote(code, "OPO", "MAT", "1990-05-20", null).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String quoteId = JsonPath.read(issued, "$.quoteId");
+
+        priceList.saveRateCard(code, Money.ofCents(9900));
+
+        mockMvc.perform(get("/quotes/" + quoteId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quoteId").value(quoteId))
+                .andExpect(jsonPath("$.lines[0].amount.amountCents").value(13500))
+                .andExpect(jsonPath("$.total.amountCents").value(29028))
+                .andExpect(jsonPath("$.contractTerms.dailyRate.amountCents").value(4500))
+                .andExpect(jsonPath("$.expiresAt").value((String) JsonPath.read(issued, "$.expiresAt")));
+    }
+
+    @Test
+    void aQuoteOlderThanFifteenMinutesIsExpired() throws Exception {
+        UUID quoteId = UUID.randomUUID();
+        Instant issuedAt = Instant.now().minus(Duration.ofMinutes(16));
+        PublishedCategory category = PublishedCategory.publish(CategoryCodes.unique(), "Group Q - Test", issuedAt);
+        RentalRequest rental = new RentalRequest(category.code(), "CMP", "CMP", issuedAt.plus(Duration.ofDays(30)),
+                issuedAt.plus(Duration.ofDays(33)), LocalDate.now().plusDays(30), DriverAgeBand.STANDARD,
+                CoverageCode.MEDIUM, List.of());
+        Prices prices = new Prices(RateCard.create(category, Money.ofCents(4500), issuedAt),
+                Coverage.of(CoverageCode.MEDIUM, Money.ofCents(1200), Money.ofCents(100000), Money.ofCents(60000)),
+                List.of(), List.of(), List.of(), new FuelCharges(Money.ofCents(215), Money.ofCents(2500)));
+        transaction.executeWithoutResult(status ->
+                quotes.add(Quote.issue(quoteId, null, rental, prices, false, issuedAt)));
+
+        mockMvc.perform(get("/quotes/" + quoteId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("QUOTE_EXPIRED"));
+    }
+
+    @Test
+    void aQuoteThatDoesNotExistIsNotFound() throws Exception {
+        mockMvc.perform(get("/quotes/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("QUOTE_NOT_FOUND"));
+        mockMvc.perform(get("/quotes/not-a-quote")).andExpect(status().isBadRequest());
     }
 
     private String withRate(long cents) {
