@@ -24,6 +24,7 @@ import pt.rentporto.booking.pricing.domain.model.Prices;
 import pt.rentporto.booking.pricing.domain.model.Quote;
 import pt.rentporto.booking.pricing.domain.model.RateCard;
 import pt.rentporto.booking.pricing.domain.model.RentalRequest;
+import pt.rentporto.booking.pricing.application.port.provided.PricingApi;
 import pt.rentporto.booking.pricing.domain.repository.PriceList;
 import pt.rentporto.booking.pricing.domain.repository.Quotes;
 import pt.rentporto.booking.pricing.domain.repository.RateCards;
@@ -31,10 +32,11 @@ import pt.rentporto.booking.pricing.domain.repository.RateCards;
 /**
  * Issues quotes with the price list as it is at that moment: a rate, season, extra, coverage or fee changed by the
  * pricing manager applies to the next quote, never to one already issued. The rules are the same at every station;
- * only the airport fee depends on whether the pick-up or the return is at an airport station.
+ * only the airport fee depends on whether the pick-up or the return is at an airport station. The other modules read
+ * the quotes to book through {@link PricingApi}.
  */
 @Service
-public class Quoting {
+public class Quoting implements PricingApi {
 
     private final RateCards rateCards;
     private final PriceList priceList;
@@ -112,6 +114,14 @@ public class Quoting {
             throw new QuoteExpiredException(quoteId, quote.expiresAt());
         }
         return quote;
+    }
+
+    @Override
+    public BookableQuote bookableQuote(UUID quoteId) {
+        Quote quote = validQuote(quoteId);
+        return new BookableQuote(quote.id(), quote.categoryCode(), quote.pickupStation(), quote.returnStation(),
+                quote.pickupAt(), quote.returnAt(),
+                quote.driverAgeBand() == DriverAgeBand.UNDER_25 ? AgeBand.UNDER_25 : AgeBand.STANDARD);
     }
 
     private Quote issueOnce(String idempotencyKey, RentalRequest rental) {
