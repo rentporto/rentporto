@@ -488,8 +488,9 @@ paths:
       description: |-
         Books a quote and starts the payment; the reservation stays in <code>PENDING_PAYMENT</code> until the payment is
          confirmed. The response carries a <code>Location</code> header to follow its state. Business errors:
-         <code>DRIVER_NOT_ELIGIBLE</code>, <code>QUOTE_DRIVER_MISMATCH</code>, <code>QUOTE_EXPIRED</code>, <code>QUOTE_ALREADY_USED</code>,
-         <code>NO_AVAILABILITY</code>. Roles: CUSTOMER.
+         <code>DRIVER_NOT_ELIGIBLE</code>, <code>DRIVER_PROFILE_MISSING</code>, <code>QUOTE_DRIVER_MISMATCH</code>, <code>QUOTE_NOT_FOUND</code>,
+         <code>QUOTE_EXPIRED</code>, <code>QUOTE_ALREADY_USED</code>, <code>NO_AVAILABILITY</code>, <code>CUSTOMERS_UNAVAILABLE</code>.
+         Roles: CUSTOMER.
       operationId: createReservation
       parameters:
       - description: key that makes a repeated request return the same reservation

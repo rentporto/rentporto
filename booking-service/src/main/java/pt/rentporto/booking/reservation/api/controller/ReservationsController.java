@@ -9,14 +9,24 @@ import pt.rentporto.booking.reservation.api.contract.ReservationsApi;
 import pt.rentporto.booking.reservation.api.request.CancellationRequest;
 import pt.rentporto.booking.reservation.api.request.CreateReservationRequest;
 import pt.rentporto.booking.reservation.api.response.ReservationResponse;
+import pt.rentporto.booking.reservation.application.service.DriverEligibility;
 import pt.rentporto.web.error.EndpointNotImplementedException;
+import pt.rentporto.web.security.AuthenticatedUser;
 
 @RestController
 class ReservationsController implements ReservationsApi {
 
+    private final DriverEligibility eligibility;
+
+    ReservationsController(DriverEligibility eligibility) {
+        this.eligibility = eligibility;
+    }
+
     @Override
     @PreAuthorize("hasRole('CUSTOMER')")
     public ReservationResponse createReservation(String idempotencyKey, CreateReservationRequest request) {
+        eligibility.check(AuthenticatedUser.id(), request.quoteId());
+        // The reservation itself (capacity, payment and saga) comes in RP-28.
         throw new EndpointNotImplementedException();
     }
 
