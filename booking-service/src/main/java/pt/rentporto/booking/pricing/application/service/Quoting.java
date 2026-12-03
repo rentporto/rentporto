@@ -10,8 +10,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.rentporto.booking.pricing.application.port.AirportStations;
+import pt.rentporto.booking.pricing.application.port.FuelPrices;
 import pt.rentporto.booking.pricing.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.pricing.domain.exception.NoRateForCategoryException;
+import pt.rentporto.booking.pricing.domain.exception.QuoteExpiredException;
+import pt.rentporto.booking.pricing.domain.exception.QuoteNotFoundException;
 import pt.rentporto.booking.pricing.domain.exception.UnknownCoverageException;
 import pt.rentporto.booking.pricing.domain.model.Coverage;
 import pt.rentporto.booking.pricing.domain.model.CoverageCode;
@@ -37,6 +40,7 @@ public class Quoting {
     private final PriceList priceList;
     private final Quotes quotes;
     private final AirportStations airports;
+    private final FuelPrices fuel;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
@@ -45,12 +49,14 @@ public class Quoting {
             PriceList priceList,
             Quotes quotes,
             AirportStations airports,
+            FuelPrices fuel,
             Clock clock,
             PlatformTransactionManager transactionManager) {
         this.rateCards = rateCards;
         this.priceList = priceList;
         this.quotes = quotes;
         this.airports = airports;
+        this.fuel = fuel;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
     }
@@ -91,6 +97,23 @@ public class Quoting {
         }
     }
 
+    /**
+     * Reads a quote that can still be booked, with the values it was issued with.
+     *
+     * @param quoteId quote identifier
+     * @return the quote
+     * @throws QuoteNotFoundException if there is no quote with the identifier
+     * @throws QuoteExpiredException  if the quote is older than its 15 minutes of validity
+     */
+    public Quote validQuote(UUID quoteId) {
+        Quote quote = transaction.execute(status ->
+                quotes.withId(quoteId).orElseThrow(() -> new QuoteNotFoundException(quoteId)));
+        if (quote.isExpiredAt(clock.instant())) {
+            throw new QuoteExpiredException(quoteId, quote.expiresAt());
+        }
+        return quote;
+    }
+
     private Quote issueOnce(String idempotencyKey, RentalRequest rental) {
         Optional<Quote> existing = Optional.ofNullable(idempotencyKey).flatMap(quotes::withIdempotencyKey);
         if (existing.isPresent()) {
@@ -101,7 +124,8 @@ public class Quoting {
         Coverage coverage = priceList.coverage(rental.coverage())
                 .orElseThrow(() -> new UnknownCoverageException(rental.coverage().name()));
         boolean airport = airports.isAirport(rental.pickupStation()) || airports.isAirport(rental.returnStation());
-        Prices prices = new Prices(rateCard, coverage, priceList.fees(), priceList.seasons(), priceList.extras());
+        Prices prices = new Prices(rateCard, coverage, priceList.fees(), priceList.seasons(), priceList.extras(),
+                fuel.current());
         Quote quote = Quote.issue(UUID.randomUUID(), idempotencyKey, rental, prices, airport, clock.instant());
         quotes.add(quote);
         return quote;

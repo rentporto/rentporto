@@ -289,7 +289,9 @@ paths:
       - Payments
   /quotes:
     post:
-      description: "Issues a quote for a rental, valid for 15 minutes. Public."
+      description: |-
+        Issues a quote for a rental, valid for 15 minutes, with its price lines and its contract terms. Business errors:
+         <code>NO_RATE_FOR_CATEGORY</code>, <code>UNKNOWN_COVERAGE</code>, <code>UNKNOWN_EXTRA</code>, <code>DUPLICATE_CODE</code>. Public.
       operationId: createQuote
       parameters:
       - description: optional key that makes a repeated request return the same quote
@@ -319,7 +321,41 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
       security: []
-      summary: "Issues a quote for a rental, valid for 15 minutes."
+      summary: "Issues a quote for a rental, valid for 15 minutes, with its price\
+        \ lines and its contract terms."
+      tags:
+      - Quotes
+  /quotes/{quoteId}:
+    get:
+      description: |-
+        Reads a quote that can still be booked, with the values it was issued with, whatever changed in the price list
+         since. Business errors: <code>QUOTE_NOT_FOUND</code>, <code>QUOTE_EXPIRED</code> once it is older than 15 minutes. Public.
+      operationId: quote
+      parameters:
+      - description: quote identifier
+        in: path
+        name: quoteId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteResponse"
+          description: the quote with its price lines
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Error
+      security: []
+      summary: |-
+        Reads a quote that can still be booked, with the values it was issued with, whatever changed in the price list
+         since.
       tags:
       - Quotes
   /rate-cards/{categoryCode}:
@@ -651,6 +687,58 @@ components:
         reason:
           type: string
           description: why the reservation is cancelled; optional
+    ContractExtra:
+      type: object
+      description: "Extra chosen in a quote, at the price agreed when the quote was\
+        \ issued."
+      properties:
+        cap:
+          $ref: "#/components/schemas/Money"
+          description: maximum charged per unit for the whole rental
+        code:
+          type: string
+          description: "extra code, e.g. <code>CHILD_SEAT</code>"
+        pricePerDay:
+          $ref: "#/components/schemas/Money"
+          description: price per 24-hour day
+        quantity:
+          type: integer
+          format: int32
+          description: how many units
+    ContractTerms:
+      type: object
+      description: |-
+        Conditions of the rental frozen in a quote; the reservation carries them to the rental agreement, which settles the
+         return with them.
+      properties:
+        coverage:
+          type: string
+          description: coverage chosen
+          enum:
+          - BASIC
+          - MEDIUM
+          - FULL
+        dailyRate:
+          $ref: "#/components/schemas/Money"
+          description: "base daily rate of the category, before seasons and discounts"
+        deposit:
+          $ref: "#/components/schemas/Money"
+          description: security deposit held on the card at pick-up
+        excess:
+          $ref: "#/components/schemas/Money"
+          description: maximum the customer pays for damages
+        extras:
+          type: array
+          description: "extras chosen, possibly none"
+          items:
+            $ref: "#/components/schemas/ContractExtra"
+        fuelPricePerLitre:
+          $ref: "#/components/schemas/Money"
+          description: price charged per missing litre of fuel
+        refuellingFee:
+          $ref: "#/components/schemas/Money"
+          description: service fee charged when the vehicle is returned with less
+            fuel
     Coverage:
       type: object
       description: Insurance coverage a customer can choose.
@@ -941,15 +1029,15 @@ components:
         categoryCode:
           type: string
           description: ACRISS code of the vehicle category
+        contractTerms:
+          $ref: "#/components/schemas/ContractTerms"
+          description: conditions of the rental frozen in the quote
         driverAgeBand:
           type: string
           description: age band of the driver
           enum:
           - UNDER_25
           - STANDARD
-        excess:
-          $ref: "#/components/schemas/Money"
-          description: maximum the customer pays for damages
         expiresAt:
           type: string
           format: date-time
@@ -977,9 +1065,6 @@ components:
         returnStation:
           type: string
           description: code of the return station
-        securityDeposit:
-          $ref: "#/components/schemas/Money"
-          description: amount held on the card at pick-up
         total:
           $ref: "#/components/schemas/Money"
           description: "amount to pay in advance, VAT included"

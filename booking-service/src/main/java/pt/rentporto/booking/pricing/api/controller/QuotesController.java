@@ -1,5 +1,6 @@
 package pt.rentporto.booking.pricing.api.controller;
 
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import pt.rentporto.booking.pricing.api.contract.QuotesApi;
@@ -33,5 +34,11 @@ class QuotesController implements QuotesApi {
                 request.extras().stream()
                         .map(extra -> new ExtraChoice(extra.code(), extra.quantity()))
                         .toList()));
+    }
+
+    @Override
+    @PreAuthorize("permitAll()")
+    public QuoteResponse quote(UUID quoteId) {
+        return QuoteResponse.from(quoting.validQuote(quoteId));
     }
 }

@@ -23,6 +23,7 @@ class SecurityConfiguration {
 
     static final RequestMatcher PUBLIC = ResourceServerSecurity.publicEndpoints(
             PATHS.matcher(HttpMethod.POST, "/quotes"),
+            PATHS.matcher(HttpMethod.GET, "/quotes/{quoteId}"),
             PATHS.matcher(HttpMethod.GET, "/extras"),
             PATHS.matcher(HttpMethod.GET, "/coverages"),
             PATHS.matcher(HttpMethod.GET, "/availability"));

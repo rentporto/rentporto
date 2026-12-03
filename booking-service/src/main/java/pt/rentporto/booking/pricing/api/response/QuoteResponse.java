@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import pt.rentporto.booking.pricing.api.model.Amounts;
+import pt.rentporto.booking.pricing.api.model.ContractTerms;
 import pt.rentporto.booking.pricing.api.model.DriverAgeBand;
 import pt.rentporto.booking.pricing.api.model.QuoteLine;
 import pt.rentporto.booking.pricing.api.model.QuoteLineType;
@@ -26,8 +27,7 @@ import pt.rentporto.events.RentalPeriod;
  * @param lines           price lines
  * @param vat             VAT on the sum of the lines
  * @param total           amount to pay in advance, VAT included
- * @param excess          maximum the customer pays for damages
- * @param securityDeposit amount held on the card at pick-up
+ * @param contractTerms   conditions of the rental frozen in the quote
  */
 public record QuoteResponse(
         UUID quoteId,
@@ -41,8 +41,7 @@ public record QuoteResponse(
         List<QuoteLine> lines,
         Money vat,
         Money total,
-        Money excess,
-        Money securityDeposit) {
+        ContractTerms contractTerms) {
 
     public static QuoteResponse from(Quote quote) {
         return new QuoteResponse(
@@ -60,7 +59,6 @@ public record QuoteResponse(
                         .toList(),
                 Amounts.toApi(quote.vat()),
                 Amounts.toApi(quote.total()),
-                Amounts.toApi(quote.excess()),
-                Amounts.toApi(quote.securityDeposit()));
+                ContractTerms.from(quote.contractTerms()));
     }
 }
