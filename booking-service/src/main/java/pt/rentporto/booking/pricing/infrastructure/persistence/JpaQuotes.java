@@ -3,6 +3,7 @@ package pt.rentporto.booking.pricing.infrastructure.persistence;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.util.Optional;
+import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
 import pt.rentporto.booking.pricing.domain.exception.IdempotencyKeyTakenException;
@@ -22,6 +23,11 @@ class JpaQuotes implements Quotes {
 
     JpaQuotes(EntityManager entityManager) {
         this.entityManager = entityManager;
+    }
+
+    @Override
+    public Optional<Quote> withId(UUID quoteId) {
+        return Optional.ofNullable(entityManager.find(Quote.class, quoteId));
     }
 
     @Override

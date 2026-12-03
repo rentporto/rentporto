@@ -1,6 +1,7 @@
 package pt.rentporto.booking.pricing.domain.repository;
 
 import java.util.Optional;
+import java.util.UUID;
 import pt.rentporto.booking.pricing.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.pricing.domain.model.Quote;
 
@@ -8,6 +9,14 @@ import pt.rentporto.booking.pricing.domain.model.Quote;
  * Issued quotes. Implemented in the infrastructure.
  */
 public interface Quotes {
+
+    /**
+     * Finds a quote.
+     *
+     * @param quoteId quote identifier
+     * @return the quote, if there is one
+     */
+    Optional<Quote> withId(UUID quoteId);
 
     /**
      * Finds the quote issued with an idempotency key.

@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -21,8 +22,9 @@ import java.util.UUID;
 import pt.rentporto.booking.pricing.domain.service.PriceRules;
 
 /**
- * Detailed price of a rental, immutable and valid for 15 minutes. Every line is stored, so the reservation and the
- * receipt never recalculate (ADR-14).
+ * Detailed price of a rental, immutable and valid for 15 minutes. Every line and the contract terms are stored, so a
+ * later change of the price list never changes a quote, and the reservation and the receipt never recalculate
+ * (ADR-09, ADR-14, ADR-32).
  *
  * <p>The lines follow the rules of {@link PriceRules}, with the price list as it is when the quote is issued.
  */
@@ -95,6 +97,20 @@ public class Quote {
     @Column(name = "deposit_cents", nullable = false)
     private long depositCents;
 
+    @Column(name = "daily_rate_cents", nullable = false)
+    private long dailyRateCents;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "quote_extras", schema = "pricing", joinColumns = @JoinColumn(name = "quote_id"))
+    @OrderColumn(name = "position")
+    private List<ContractExtra> extras = new ArrayList<>();
+
+    @Column(name = "fuel_price_per_litre_cents", nullable = false)
+    private long fuelPricePerLitreCents;
+
+    @Column(name = "refuelling_fee_cents", nullable = false)
+    private long refuellingFeeCents;
+
     protected Quote() {
     }
 
@@ -121,13 +137,13 @@ public class Quote {
         Quote quote = new Quote();
         quote.id = Objects.requireNonNull(id, "id");
         quote.idempotencyKey = idempotencyKey;
-        quote.issuedAt = Objects.requireNonNull(now, "now");
-        quote.expiresAt = now.plus(VALIDITY);
+        quote.issuedAt = stored(Objects.requireNonNull(now, "now"));
+        quote.expiresAt = quote.issuedAt.plus(VALIDITY);
         quote.categoryCode = rental.categoryCode();
         quote.pickupStation = rental.pickupStation();
         quote.returnStation = rental.returnStation();
-        quote.pickupAt = rental.pickupAt();
-        quote.returnAt = rental.returnAt();
+        quote.pickupAt = stored(rental.pickupAt());
+        quote.returnAt = stored(rental.returnAt());
         quote.rentalDays = rentalDays(Duration.between(rental.pickupAt(), rental.returnAt()));
         quote.driverAgeBand = rental.driverAgeBand();
         quote.coverage = prices.coverage().code();
@@ -138,7 +154,24 @@ public class Quote {
         quote.totalCents = subtotal.plus(vat).cents();
         quote.excessCents = prices.coverage().excess().cents();
         quote.depositCents = prices.coverage().deposit().cents();
+        quote.dailyRateCents = prices.rateCard().dailyRate().cents();
+        for (ExtraChoice choice : rental.extras()) {
+            prices.extras().stream()
+                    .filter(extra -> extra.code().equals(choice.code()))
+                    .findFirst()
+                    .ifPresent(extra -> quote.extras.add(ContractExtra.of(extra, choice.quantity())));
+        }
+        quote.fuelPricePerLitreCents = prices.fuel().pricePerLitre().cents();
+        quote.refuellingFeeCents = prices.fuel().refuellingFee().cents();
         return quote;
+    }
+
+    /**
+     * An instant as the database keeps it, to the microsecond, so that the quote returned when it is issued and the
+     * one read later show the same instants.
+     */
+    private static Instant stored(Instant instant) {
+        return instant.truncatedTo(ChronoUnit.MICROS);
     }
 
     /**
@@ -152,6 +185,26 @@ public class Quote {
         long minutes = duration.toMinutes();
         long days = minutes <= TOLERANCE_MINUTES ? 0 : Math.ceilDiv(minutes - TOLERANCE_MINUTES, MINUTES_PER_DAY);
         return Math.toIntExact(Math.max(1, days));
+    }
+
+    /**
+     * Tells whether the quote can no longer be booked.
+     *
+     * @param now current instant
+     * @return {@code true} from the instant it expires
+     */
+    public boolean isExpiredAt(Instant now) {
+        return !now.isBefore(expiresAt);
+    }
+
+    /**
+     * Conditions of the rental frozen in the quote.
+     *
+     * @return the contract terms
+     */
+    public ContractTerms contractTerms() {
+        return new ContractTerms(Money.ofCents(dailyRateCents), extras, coverage, excess(), securityDeposit(),
+                Money.ofCents(fuelPricePerLitreCents), Money.ofCents(refuellingFeeCents));
     }
 
     /**
