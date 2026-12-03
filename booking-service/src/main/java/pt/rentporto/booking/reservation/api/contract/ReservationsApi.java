@@ -27,8 +27,9 @@ public interface ReservationsApi {
     /**
      * Books a quote and starts the payment; the reservation stays in {@code PENDING_PAYMENT} until the payment is
      * confirmed. The response carries a {@code Location} header to follow its state. Business errors:
-     * {@code DRIVER_NOT_ELIGIBLE}, {@code QUOTE_DRIVER_MISMATCH}, {@code QUOTE_EXPIRED}, {@code QUOTE_ALREADY_USED},
-     * {@code NO_AVAILABILITY}. Roles: CUSTOMER.
+     * {@code DRIVER_NOT_ELIGIBLE}, {@code DRIVER_PROFILE_MISSING}, {@code QUOTE_DRIVER_MISMATCH}, {@code QUOTE_NOT_FOUND},
+     * {@code QUOTE_EXPIRED}, {@code QUOTE_ALREADY_USED}, {@code NO_AVAILABILITY}, {@code CUSTOMERS_UNAVAILABLE}.
+     * Roles: CUSTOMER.
      *
      * @param idempotencyKey key that makes a repeated request return the same reservation
      * @param request        quote to book and payment method
