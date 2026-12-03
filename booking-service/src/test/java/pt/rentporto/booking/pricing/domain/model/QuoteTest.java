@@ -66,6 +66,23 @@ class QuoteTest {
     }
 
     @Test
+    void theInstantsOfTheQuoteAreKeptToTheMicrosecondLikeTheDatabase() {
+        Instant now = Instant.parse("2026-06-01T10:00:00.123456789Z");
+        RentalRequest rental = new RentalRequest("ECMR", "OPO", "OPO", PICKUP.plusNanos(999),
+                PICKUP.plus(Duration.ofDays(1)), LocalDate.of(2026, 7, 1), DriverAgeBand.STANDARD,
+                CoverageCode.MEDIUM, List.of());
+
+        Quote quote = Quote.issue(UUID.randomUUID(), null, rental,
+                new Prices(RateCard.create(economy, Money.ofCents(4500), NOW), medium, List.of(), List.of(),
+                        List.of(), FUEL),
+                false, now);
+
+        assertThat(quote.issuedAt()).isEqualTo(Instant.parse("2026-06-01T10:00:00.123456Z"));
+        assertThat(quote.expiresAt()).isEqualTo(Instant.parse("2026-06-01T10:15:00.123456Z"));
+        assertThat(quote.pickupAt()).isEqualTo(PICKUP);
+    }
+
+    @Test
     void aQuoteExpiresFifteenMinutesAfterItIsIssued() {
         Quote quote = issue(RateCard.create(economy, Money.ofCents(4500), NOW), PICKUP.plus(Duration.ofDays(1)));
 

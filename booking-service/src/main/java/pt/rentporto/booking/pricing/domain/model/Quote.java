@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -136,13 +137,13 @@ public class Quote {
         Quote quote = new Quote();
         quote.id = Objects.requireNonNull(id, "id");
         quote.idempotencyKey = idempotencyKey;
-        quote.issuedAt = Objects.requireNonNull(now, "now");
-        quote.expiresAt = now.plus(VALIDITY);
+        quote.issuedAt = stored(Objects.requireNonNull(now, "now"));
+        quote.expiresAt = quote.issuedAt.plus(VALIDITY);
         quote.categoryCode = rental.categoryCode();
         quote.pickupStation = rental.pickupStation();
         quote.returnStation = rental.returnStation();
-        quote.pickupAt = rental.pickupAt();
-        quote.returnAt = rental.returnAt();
+        quote.pickupAt = stored(rental.pickupAt());
+        quote.returnAt = stored(rental.returnAt());
         quote.rentalDays = rentalDays(Duration.between(rental.pickupAt(), rental.returnAt()));
         quote.driverAgeBand = rental.driverAgeBand();
         quote.coverage = prices.coverage().code();
@@ -163,6 +164,14 @@ public class Quote {
         quote.fuelPricePerLitreCents = prices.fuel().pricePerLitre().cents();
         quote.refuellingFeeCents = prices.fuel().refuellingFee().cents();
         return quote;
+    }
+
+    /**
+     * An instant as the database keeps it, to the microsecond, so that the quote returned when it is issued and the
+     * one read later show the same instants.
+     */
+    private static Instant stored(Instant instant) {
+        return instant.truncatedTo(ChronoUnit.MICROS);
     }
 
     /**
