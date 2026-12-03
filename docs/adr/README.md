@@ -38,3 +38,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-30](0030-package-organisation.md) | Package organisation by kind of file in every layer, in the shared libraries and in the tests | Accepted |
 | [ADR-31](0031-module-schemas-and-event-registry.md) | Module schemas migrated by Flyway and the event publication registry in JPA | Accepted |
 | [ADR-32](0032-immutable-quotes-with-contract-terms.md) | Immutable quotes with their contract terms, and their expiry | Accepted |
+| [ADR-33](0033-availability-from-fleet-read-models.md) | Availability from read models of the Fleet, fed by an anti-corruption layer | Accepted |

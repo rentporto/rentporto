@@ -16,13 +16,13 @@ import pt.rentporto.booking.reservation.api.response.AvailabilityResponse;
 public interface AvailabilityApi {
 
     /**
-     * Lists the categories that can still be booked between two stations for a period. Public.
+     * Lists each category with the lowest availability at the pick-up station across the days of the period. Public.
      *
      * @param pickupStation code of the pick-up station
      * @param returnStation code of the return station
      * @param from          pick-up date-time
      * @param to            return date-time
-     * @return the available categories
+     * @return the availability of each category, by code
      */
     @SecurityRequirements
     @GetMapping("/availability")

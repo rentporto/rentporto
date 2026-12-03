@@ -118,7 +118,7 @@ class AuthorizationTest {
                         .param("returnStation", "OPO")
                         .param("from", "2026-12-01T10:00:00Z")
                         .param("to", "2026-12-05T10:00:00Z"))
-                .andExpect(status().isNotImplemented());
+                .andExpect(status().isOk());
     }
 
     @Test

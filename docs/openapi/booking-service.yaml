@@ -10,8 +10,8 @@ security:
 paths:
   /availability:
     get:
-      description: Lists the categories that can still be booked between two stations
-        for a period. Public.
+      description: Lists each category with the lowest availability at the pick-up
+        station across the days of the period. Public.
       operationId: availability
       parameters:
       - description: code of the pick-up station
@@ -48,7 +48,7 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AvailabilityResponse"
-          description: the available categories
+          description: "the availability of each category, by code"
         default:
           content:
             application/problem+json:
@@ -56,8 +56,8 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
       security: []
-      summary: Lists the categories that can still be booked between two stations
-        for a period.
+      summary: Lists each category with the lowest availability at the pick-up station
+        across the days of the period.
       tags:
       - Availability
   /coverages:
@@ -673,7 +673,8 @@ components:
         available:
           type: integer
           format: int32
-          description: number of vehicles that can still be booked for the whole period
+          description: vehicles that can still be booked on every day of the period;
+            zero if unavailable
         categoryCode:
           type: string
           description: ACRISS code of the category
