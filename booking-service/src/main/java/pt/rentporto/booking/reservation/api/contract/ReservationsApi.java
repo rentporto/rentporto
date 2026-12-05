@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,9 +28,9 @@ public interface ReservationsApi {
     /**
      * Books a quote and starts the payment; the reservation stays in {@code PENDING_PAYMENT} until the payment is
      * confirmed. The response carries a {@code Location} header to follow its state. Business errors:
-     * {@code DRIVER_NOT_ELIGIBLE}, {@code DRIVER_PROFILE_MISSING}, {@code QUOTE_DRIVER_MISMATCH}, {@code QUOTE_NOT_FOUND},
-     * {@code QUOTE_EXPIRED}, {@code QUOTE_ALREADY_USED}, {@code NO_AVAILABILITY}, {@code CUSTOMERS_UNAVAILABLE}.
-     * Roles: CUSTOMER.
+     * {@code DRIVER_NOT_ELIGIBLE}, {@code DRIVER_PROFILE_MISSING}, {@code QUOTE_DRIVER_MISMATCH},
+     * {@code QUOTE_NOT_FOUND}, {@code QUOTE_EXPIRED}, {@code QUOTE_ALREADY_USED}, {@code NO_AVAILABILITY},
+     * {@code BEYOND_BOOKING_HORIZON}, {@code CUSTOMERS_UNAVAILABLE}. Roles: CUSTOMER.
      *
      * @param idempotencyKey key that makes a repeated request return the same reservation
      * @param request        quote to book and payment method
@@ -37,12 +38,12 @@ public interface ReservationsApi {
      */
     @PostMapping("/reservations")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    ReservationResponse createReservation(
+    ResponseEntity<ReservationResponse> createReservation(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreateReservationRequest request);
 
     /**
-     * Reads a reservation. Roles: CUSTOMER (owner), AGENT.
+     * Reads a reservation. Business error: {@code RESERVATION_NOT_FOUND}. Roles: CUSTOMER (owner), AGENT.
      *
      * @param id reservation identifier
      * @return the reservation

@@ -1,8 +1,11 @@
 package pt.rentporto.booking.reservation.api.response;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import pt.rentporto.booking.reservation.api.model.ReservationStatus;
+import pt.rentporto.booking.reservation.domain.model.Reservation;
 import pt.rentporto.events.Money;
 import pt.rentporto.events.RentalPeriod;
 
@@ -37,4 +40,25 @@ public record ReservationResponse(
         Money cancellationFee,
         Money refundAmount,
         OffsetDateTime createdAt) {
+
+    public static ReservationResponse from(Reservation reservation) {
+        return new ReservationResponse(
+                reservation.id(),
+                ReservationStatus.valueOf(reservation.status().name()),
+                reservation.customerId(),
+                reservation.quoteId(),
+                reservation.categoryCode(),
+                reservation.pickupStation(),
+                reservation.returnStation(),
+                new RentalPeriod(utc(reservation.pickupAt()), utc(reservation.returnAt())),
+                Money.ofCents(reservation.totalCents()),
+                reservation.awaitsPayment() ? utc(reservation.paymentDeadline()) : null,
+                null,
+                null,
+                utc(reservation.createdAt()));
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
+    }
 }
