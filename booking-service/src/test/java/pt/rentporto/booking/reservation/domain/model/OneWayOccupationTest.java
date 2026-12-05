@@ -58,11 +58,11 @@ class OneWayOccupationTest {
         assertThat(reservation.releasableAfter(returnedAt.minusSeconds(1))).isFalse();
         assertThat(reservation.releasableAfter(returnedAt)).isTrue();
 
-        reservation.releaseOccupation(returnedAt.plusSeconds(60));
+        reservation.releaseCapacity(returnedAt.plusSeconds(60));
 
         assertThat(reservation.holdsOpenOccupation()).isFalse();
         assertThat(reservation.releasableAfter(returnedAt.plusSeconds(120))).isFalse();
-        assertThatThrownBy(() -> reservation.releaseOccupation(NOW)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> reservation.releaseCapacity(NOW)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

@@ -53,4 +53,40 @@ class ReservationTest {
         assertThatThrownBy(() -> day.occupy(2)).isInstanceOf(NoAvailabilityException.class);
         assertThat(day.reserved()).isEqualTo(2);
     }
+
+    @Test
+    void aReservationWaitingForItsPaymentIsConfirmedOrFailsOnlyOnce() {
+        Reservation confirmed = reservation();
+        Reservation failed = reservation();
+
+        assertThat(confirmed.confirm()).isTrue();
+        assertThat(confirmed.confirm()).isFalse();
+        assertThat(confirmed.paymentFailed()).isFalse();
+        assertThat(confirmed.status()).isEqualTo(ReservationStatus.CONFIRMED);
+        assertThat(confirmed.awaitsPayment()).isFalse();
+
+        assertThat(failed.paymentFailed()).isTrue();
+        assertThat(failed.paymentFailed()).isFalse();
+        assertThat(failed.confirm()).isFalse();
+        assertThat(failed.status()).isEqualTo(ReservationStatus.PAYMENT_FAILED);
+    }
+
+    @Test
+    void theCapacityOfAReservationIsReleasedOnce() {
+        Reservation reservation = reservation();
+
+        assertThat(reservation.holdsCapacity()).isTrue();
+        reservation.releaseCapacity(NOW);
+
+        assertThat(reservation.holdsCapacity()).isFalse();
+        assertThatThrownBy(() -> reservation.releaseCapacity(NOW)).isInstanceOf(IllegalStateException.class);
+    }
+
+    private static Reservation reservation() {
+        BookedQuote quote = new BookedQuote(UUID.randomUUID(), "ECMR", "OPO", "OPO",
+                new BookingPeriod(Instant.parse("2027-02-01T09:00:00Z"), Instant.parse("2027-02-04T09:00:00Z")),
+                29028);
+        return Reservation.create(UUID.randomUUID(), UUID.randomUUID(), "key", quote,
+                List.of(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 4)), NOW);
+    }
 }
