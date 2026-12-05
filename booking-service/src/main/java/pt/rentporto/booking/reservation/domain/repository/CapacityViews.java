@@ -19,6 +19,15 @@ public interface CapacityViews {
     Optional<CapacityView> of(StationCategory id);
 
     /**
+     * Locks the capacity of a category at a station until the end of the transaction. Every change to the vehicles
+     * taken up at a station and category locks it first, so those changes never interleave (ADR-35).
+     *
+     * @param id station and category
+     * @return the capacity, if the Fleet published one
+     */
+    Optional<CapacityView> lock(StationCategory id);
+
+    /**
      * Capacities of every category at a station.
      *
      * @param stationCode station code

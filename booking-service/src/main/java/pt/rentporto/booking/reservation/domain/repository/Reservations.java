@@ -1,10 +1,12 @@
 package pt.rentporto.booking.reservation.domain.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import pt.rentporto.booking.reservation.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.reservation.domain.exception.QuoteAlreadyUsedException;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
+import pt.rentporto.booking.reservation.domain.model.StationCategory;
 
 /**
  * Reservations. Implemented in the infrastructure.
@@ -35,6 +37,14 @@ public interface Reservations {
      * @return {@code true} if a reservation booked it
      */
     boolean quoteBooked(UUID quoteId);
+
+    /**
+     * One-way reservations of a station and category whose vehicle was returned and whose occupation is still open.
+     *
+     * @param stationCategory pick-up station and category
+     * @return the reservations
+     */
+    List<Reservation> returnedWithOpenOccupation(StationCategory stationCategory);
 
     /**
      * Stores a new reservation.
