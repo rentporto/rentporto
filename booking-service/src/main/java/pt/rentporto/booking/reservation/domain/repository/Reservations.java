@@ -1,5 +1,6 @@
 package pt.rentporto.booking.reservation.domain.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,6 +55,15 @@ public interface Reservations {
      * @return the reservations
      */
     List<Reservation> returnedWithOpenOccupation(StationCategory stationCategory);
+
+    /**
+     * Reservations still waiting for their prepayment after their deadline, the oldest first.
+     *
+     * @param now   current instant
+     * @param limit most to return
+     * @return their identifiers
+     */
+    List<UUID> overdue(Instant now, int limit);
 
     /**
      * Stores a new reservation.

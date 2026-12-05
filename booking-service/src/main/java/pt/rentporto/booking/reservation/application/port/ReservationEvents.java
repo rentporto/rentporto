@@ -16,4 +16,11 @@ public interface ReservationEvents {
      * @param terms       contract terms of the quote it booked
      */
     void confirmed(Reservation reservation, PricingApi.Terms terms);
+
+    /**
+     * Publishes {@code ReservationExpired}: the prepayment did not complete in time.
+     *
+     * @param reservation the reservation, {@code EXPIRED}
+     */
+    void expired(Reservation reservation);
 }

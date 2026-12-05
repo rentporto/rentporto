@@ -82,6 +82,37 @@ class ReservationTest {
         assertThatThrownBy(() -> reservation.releaseCapacity(NOW)).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void aReservationNotPaidWithinFifteenMinutesExpiresOnce() {
+        Reservation reservation = reservation();
+
+        assertThat(reservation.expire(reservation.paymentDeadline().minusNanos(1000))).isFalse();
+        assertThat(reservation.expire(reservation.paymentDeadline())).isTrue();
+        assertThat(reservation.status()).isEqualTo(ReservationStatus.EXPIRED);
+        assertThat(reservation.expire(reservation.paymentDeadline().plusSeconds(60))).isFalse();
+        assertThat(reservation.confirm()).isFalse();
+    }
+
+    @Test
+    void aConfirmedReservationDoesNotExpire() {
+        Reservation reservation = reservation();
+        reservation.confirm();
+
+        assertThat(reservation.expire(reservation.paymentDeadline().plusSeconds(60))).isFalse();
+        assertThat(reservation.status()).isEqualTo(ReservationStatus.CONFIRMED);
+    }
+
+    @Test
+    void aPaymentAfterTheExpiryIsRefundedOnce() {
+        Reservation pending = reservation();
+        Reservation expired = reservation();
+        expired.expire(expired.paymentDeadline());
+
+        assertThat(pending.requestLateRefund(NOW)).isFalse();
+        assertThat(expired.requestLateRefund(NOW)).isTrue();
+        assertThat(expired.requestLateRefund(NOW)).isFalse();
+    }
+
     private static Reservation reservation() {
         BookedQuote quote = new BookedQuote(UUID.randomUUID(), "ECMR", "OPO", "OPO",
                 new BookingPeriod(Instant.parse("2027-02-01T09:00:00Z"), Instant.parse("2027-02-04T09:00:00Z")),

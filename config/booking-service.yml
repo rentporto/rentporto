@@ -14,3 +14,6 @@ rentporto:
     airport-stations: OPO
     fuel-price-per-litre-cents: 215
     refuelling-fee-cents: 2500
+  reservation:
+    expiry:
+      poll-interval: 30s
