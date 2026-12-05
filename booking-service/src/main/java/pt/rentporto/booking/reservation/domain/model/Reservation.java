@@ -17,8 +17,10 @@ import pt.rentporto.booking.reservation.domain.exception.BeyondBookingHorizonExc
 
 /**
  * Commitment to deliver a vehicle of a category at a station for a period (ADR-10). Its state is the state of the
- * booking saga (ADR-06); while it holds capacity, it takes up its pick-up station on every day of the period. The
- * contract terms are those of the immutable quote it booked (ADR-09, ADR-32).
+ * booking saga (ADR-06); while it holds capacity, it takes up its pick-up station on every day of the period. A
+ * one-way reservation takes up its pick-up station from the day of the pick-up with no end: its occupation stays open
+ * until the vehicle is returned and the Fleet has published the new capacity of the station (ADR-35). The contract
+ * terms are those of the immutable quote it booked (ADR-09, ADR-32).
  */
 @Entity
 @Table(name = "reservations", schema = "reservation")
@@ -77,6 +79,12 @@ public class Reservation {
     @Column(name = "payment_deadline", nullable = false, updatable = false)
     private Instant paymentDeadline;
 
+    @Column(name = "returned_at")
+    private Instant returnedAt;
+
+    @Column(name = "occupation_released_at")
+    private Instant occupationReleasedAt;
+
     protected Reservation() {
     }
 
@@ -100,7 +108,8 @@ public class Reservation {
      * @param customerId     customer who books
      * @param idempotencyKey key of the request
      * @param booked         what the quote was issued for, and its total
-     * @param days           days the reservation takes up its pick-up station, in ascending order
+     * @param days           days the reservation takes up its pick-up station, in ascending order; for a one-way
+     *                       reservation, at least until the end of the booking horizon
      * @param now            current instant
      * @return the reservation, in {@code PENDING_PAYMENT}
      */
@@ -147,6 +156,62 @@ public class Reservation {
      */
     public boolean awaitsPayment() {
         return status == ReservationStatus.PENDING_PAYMENT;
+    }
+
+    /**
+     * Tells whether the vehicle is returned at another station.
+     *
+     * @return {@code true} for a one-way reservation
+     */
+    public boolean oneWay() {
+        return !pickupStation.equals(returnStation);
+    }
+
+    /**
+     * Tells whether the reservation still takes up its pick-up station with no end.
+     *
+     * @return {@code true} for a one-way reservation whose occupation was not released
+     */
+    public boolean holdsOpenOccupation() {
+        return oneWay() && occupationReleasedAt == null;
+    }
+
+    /**
+     * Records that the vehicle of a one-way reservation was returned. Its occupation still counts, because the
+     * capacity of the pick-up station counts the vehicle until the Fleet publishes a new one.
+     *
+     * @param at when the vehicle was returned
+     * @return {@code true} if the return was recorded now; {@code false} if it is not one-way or was already returned
+     */
+    public boolean vehicleReturned(Instant at) {
+        if (!oneWay() || returnedAt != null) {
+            return false;
+        }
+        returnedAt = Objects.requireNonNull(at, "at").truncatedTo(ChronoUnit.MICROS);
+        return true;
+    }
+
+    /**
+     * Tells whether the open occupation can stop counting: the vehicle was returned and the capacity of the pick-up
+     * station was published after the return, so it no longer counts the vehicle.
+     *
+     * @param capacityChangedAt when the Fleet last changed the capacity of the pick-up station
+     * @return {@code true} if the occupation can be released
+     */
+    public boolean releasableAfter(Instant capacityChangedAt) {
+        return holdsOpenOccupation() && returnedAt != null && !capacityChangedAt.isBefore(returnedAt);
+    }
+
+    /**
+     * Stops counting the open occupation of the pick-up station.
+     *
+     * @param now current instant
+     */
+    public void releaseOccupation(Instant now) {
+        if (!holdsOpenOccupation()) {
+            throw new IllegalStateException("The reservation " + id + " holds no open occupation");
+        }
+        occupationReleasedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
     }
 
     public UUID id() {
@@ -203,5 +268,13 @@ public class Reservation {
 
     public Instant paymentDeadline() {
         return paymentDeadline;
+    }
+
+    public Instant returnedAt() {
+        return returnedAt;
+    }
+
+    public Instant occupationReleasedAt() {
+        return occupationReleasedAt;
     }
 }

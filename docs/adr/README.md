@@ -40,3 +40,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-32](0032-immutable-quotes-with-contract-terms.md) | Immutable quotes with their contract terms, and their expiry | Accepted |
 | [ADR-33](0033-availability-from-fleet-read-models.md) | Availability from read models of the Fleet, fed by an anti-corruption layer | Accepted |
 | [ADR-34](0034-reservation-creation-with-locked-days.md) | Creating a reservation with its days locked in one transaction | Accepted |
+| [ADR-35](0035-one-way-rule-in-capacity.md) | One-way rule in capacity: an open occupation until the return and the new capacity | Accepted |

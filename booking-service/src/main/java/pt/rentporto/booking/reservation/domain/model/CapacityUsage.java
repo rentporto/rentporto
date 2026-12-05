@@ -58,6 +58,13 @@ public class CapacityUsage {
         reserved++;
     }
 
+    /**
+     * Frees one vehicle on the day, never below zero.
+     */
+    public void release() {
+        reserved = Math.max(0, reserved - 1);
+    }
+
     public StationCategory stationCategory() {
         return id.stationCategory();
     }

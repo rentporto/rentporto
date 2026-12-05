@@ -73,4 +73,8 @@ public class CapacityView {
     public int capacity() {
         return capacity;
     }
+
+    public Instant changedAt() {
+        return changedAt;
+    }
 }

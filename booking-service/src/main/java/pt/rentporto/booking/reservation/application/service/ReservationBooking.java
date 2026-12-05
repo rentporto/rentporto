@@ -18,17 +18,21 @@ import pt.rentporto.booking.reservation.domain.exception.QuoteAlreadyUsedExcepti
 import pt.rentporto.booking.reservation.domain.model.BookedQuote;
 import pt.rentporto.booking.reservation.domain.model.BookingPeriod;
 import pt.rentporto.booking.reservation.domain.model.CapacityUsage;
+import pt.rentporto.booking.reservation.domain.model.CapacityView;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
+import pt.rentporto.booking.reservation.domain.model.StationCategory;
 import pt.rentporto.booking.reservation.domain.repository.CapacityUsages;
 import pt.rentporto.booking.reservation.domain.repository.CapacityViews;
 import pt.rentporto.booking.reservation.domain.repository.Reservations;
 
 /**
  * Starts the booking saga (ADR-06, ADR-34). The quote and the driver are checked first, outside any transaction, so
- * no lock waits for the customer-service. Then, in one transaction, the days the reservation takes up at its pick-up
- * station are locked in ascending order ({@code SELECT … FOR UPDATE}), each must have a vehicle free, the reservation
- * is created in {@code PENDING_PAYMENT} and {@link ReservationPaymentRequested} is recorded in the event publication
- * registry. Two requests for the last vehicle are never both accepted.
+ * no lock waits for the customer-service. Then, in one transaction, the capacity of the station and category is
+ * locked, the days the reservation takes up at its pick-up station are locked in ascending order
+ * ({@code SELECT … FOR UPDATE}), each must have a vehicle free, the reservation is created in {@code PENDING_PAYMENT}
+ * and {@link ReservationPaymentRequested} is recorded in the event publication registry. Two requests for the last
+ * vehicle are never both accepted. A one-way reservation takes up its pick-up station from the day of the pick-up on
+ * (ADR-35).
  */
 @Service
 public class ReservationBooking {
@@ -91,9 +95,13 @@ public class ReservationBooking {
         if (reservations.quoteBooked(booked.quoteId())) {
             throw new QuoteAlreadyUsedException(booked.quoteId());
         }
-        List<LocalDate> days = booked.period().days(clock.getZone());
-        int capacity = capacities.atStation(booked.pickupStation()).getOrDefault(booked.categoryCode(), 0);
-        for (CapacityUsage day : usages.lock(booked.stationCategory(), days.getFirst(), days.getLast())) {
+        StationCategory stationCategory = booked.stationCategory();
+        int capacity = capacities.lock(stationCategory).map(CapacityView::capacity).orElse(0);
+        List<LocalDate> days = booked.daysTakenUp(clock.getZone(), LocalDate.ofInstant(now, clock.getZone()));
+        List<CapacityUsage> taken = booked.oneWay()
+                ? usages.lockFrom(stationCategory, days.getFirst(), days.getLast())
+                : usages.lock(stationCategory, days.getFirst(), days.getLast());
+        for (CapacityUsage day : taken) {
             day.occupy(capacity);
         }
         Reservation reservation =
