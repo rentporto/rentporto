@@ -14,6 +14,7 @@ import pt.rentporto.events.RentalPeriod;
 import pt.rentporto.events.reservation.ContractExtra;
 import pt.rentporto.events.reservation.ContractTerms;
 import pt.rentporto.events.reservation.ReservationConfirmed;
+import pt.rentporto.events.reservation.ReservationExpired;
 import pt.rentporto.events.topology.RoutingKeys;
 import pt.rentporto.messaging.outbox.OutboxWriter;
 
@@ -23,6 +24,8 @@ import pt.rentporto.messaging.outbox.OutboxWriter;
  */
 @Component
 class OutboxReservationEvents implements ReservationEvents {
+
+    static final String PAYMENT_TIMEOUT = "PAYMENT_TIMEOUT";
 
     private final OutboxWriter outbox;
     private final Clock clock;
@@ -57,5 +60,13 @@ class OutboxReservationEvents implements ReservationEvents {
                 Money.ofCents(reservation.totalCents()));
         outbox.publish(RoutingKeys.RESERVATION_CONFIRMED, new EventEnvelope<>(UUID.randomUUID(),
                 ReservationConfirmed.class.getSimpleName(), 1, clock.instant(), reservation.id().toString(), event));
+    }
+
+    @Override
+    public void expired(Reservation reservation) {
+        ReservationExpired event =
+                new ReservationExpired(reservation.id(), reservation.customerId(), PAYMENT_TIMEOUT);
+        outbox.publish(RoutingKeys.RESERVATION_EXPIRED, new EventEnvelope<>(UUID.randomUUID(),
+                ReservationExpired.class.getSimpleName(), 1, clock.instant(), reservation.id().toString(), event));
     }
 }

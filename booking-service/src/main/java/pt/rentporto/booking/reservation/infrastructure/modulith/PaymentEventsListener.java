@@ -21,7 +21,7 @@ class PaymentEventsListener {
 
     @ApplicationModuleListener
     void on(PaymentCompleted completed) {
-        saga.paymentCompleted(completed.reservationId());
+        saga.paymentCompleted(completed.reservationId(), completed.paymentId());
     }
 
     @ApplicationModuleListener
