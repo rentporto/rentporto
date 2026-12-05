@@ -90,6 +90,19 @@ class JpaReservations implements Reservations {
     }
 
     @Override
+    public List<UUID> notPickedUp(Instant pickupBefore, int limit) {
+        return entityManager.createQuery("""
+                        SELECT r.id FROM Reservation r
+                        WHERE r.status = :confirmed AND r.pickupAt <= :pickupBefore
+                        ORDER BY r.pickupAt
+                        """, UUID.class)
+                .setParameter("confirmed", ReservationStatus.CONFIRMED)
+                .setParameter("pickupBefore", pickupBefore)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    @Override
     public void add(Reservation reservation) {
         try {
             entityManager.persist(reservation);

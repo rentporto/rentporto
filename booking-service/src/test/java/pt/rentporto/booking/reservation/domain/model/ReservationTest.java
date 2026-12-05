@@ -170,6 +170,58 @@ class ReservationTest {
         assertThat(pickUpCame.status()).isEqualTo(ReservationStatus.CONFIRMED);
     }
 
+    @Test
+    void aConfirmedReservationIsFulfilledOnceWhenItsVehicleIsPickedUp() {
+        Reservation pending = reservation();
+        Reservation reservation = confirmed();
+
+        assertThat(pending.fulfil(PICKUP)).isFalse();
+        assertThat(reservation.fulfil(PICKUP.plusNanos(1500))).isTrue();
+        assertThat(reservation.status()).isEqualTo(ReservationStatus.FULFILLED);
+        assertThat(reservation.pickedUpAt()).isEqualTo(PICKUP.plusNanos(1000));
+        assertThat(reservation.fulfil(PICKUP)).isFalse();
+        assertThatThrownBy(() -> reservation.cancel(NOW, 9676, null))
+                .isInstanceOf(ReservationNotCancellableException.class);
+    }
+
+    @Test
+    void aConfirmedReservationNotPickedUpTwoHoursAfterItsTimeIsANoShowKeepingOneDay() {
+        Reservation reservation = confirmed();
+
+        assertThat(reservation.noShowAt(PICKUP.plus(Duration.ofHours(2)).minusNanos(1000))).isFalse();
+        assertThat(reservation.noShowAt(PICKUP.plus(Duration.ofHours(2)))).isTrue();
+        reservation.markNoShow(PICKUP.plus(Duration.ofHours(2)), 9676);
+
+        assertThat(reservation.status()).isEqualTo(ReservationStatus.NO_SHOW);
+        assertThat(reservation.retainedCents()).isEqualTo(9676);
+        assertThat(reservation.refundCents()).isEqualTo(29028 - 9676);
+        assertThat(reservation.noShowAt(PICKUP.plus(Duration.ofHours(3)))).isFalse();
+    }
+
+    @Test
+    void aNoShowKeepsAtMostTheTotal() {
+        Reservation reservation = confirmed();
+
+        reservation.markNoShow(PICKUP.plus(Duration.ofHours(3)), 40000);
+
+        assertThat(reservation.retainedCents()).isEqualTo(29028);
+        assertThat(reservation.refundCents()).isZero();
+    }
+
+    @Test
+    void onlyAConfirmedReservationCanBeANoShow() {
+        Reservation fulfilled = confirmed();
+        fulfilled.fulfil(PICKUP);
+        Reservation cancelled = confirmed();
+        cancelled.cancel(NOW, 9676, null);
+        Instant late = PICKUP.plus(Duration.ofHours(3));
+
+        for (Reservation reservation : List.of(reservation(), fulfilled, cancelled)) {
+            assertThat(reservation.noShowAt(late)).isFalse();
+            assertThatThrownBy(() -> reservation.markNoShow(late, 9676)).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
     private static Reservation confirmed() {
         Reservation reservation = reservation();
         reservation.confirm(UUID.randomUUID());
