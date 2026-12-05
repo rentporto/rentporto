@@ -28,6 +28,7 @@ public interface PricingApi {
      * @param pickupAt      pick-up instant
      * @param returnAt      return instant
      * @param driverAgeBand age band of the driver the quote was priced for
+     * @param totalCents    total to pay in advance, VAT included, in cents
      */
     record BookableQuote(
             UUID quoteId,
@@ -36,7 +37,8 @@ public interface PricingApi {
             String returnStation,
             Instant pickupAt,
             Instant returnAt,
-            AgeBand driverAgeBand) {
+            AgeBand driverAgeBand,
+            long totalCents) {
     }
 
     /**
