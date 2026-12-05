@@ -7,8 +7,8 @@ database to six Spring Boot microservices, one per bounded context or group of c
 interaction goes through the REST API ([ADR-13](docs/adr/0013-no-frontend.md)).
 
 > **Status:** the auth, customer, fleet, rental and notification services are implemented. The booking-service
-> (reservations, pricing and payments) publishes its complete API contract, but its endpoints still answer
-> `501 Not Implemented`.
+> publishes its complete API contract; it already serves the price list, quotes, availability and the creation of
+> reservations, while the rest of the saga and the payments still answer `501 Not Implemented`.
 
 - [Overview](#overview)
 - [Architecture](#architecture)
@@ -85,7 +85,7 @@ flowchart LR
 | `auth-service` | 8081 | Identity and Access | Implemented |
 | `customer-service` | 8082 | Customers | Implemented |
 | `fleet-service` | 8083 | Fleet | Implemented |
-| `booking-service` | 8084 | Reservations, Pricing, Payments | API contract only |
+| `booking-service` | 8084 | Reservations, Pricing, Payments | In progress |
 | `rental-service` | 8085 | Rental | Implemented |
 | `notification-service` | 8086 | Notifications | Implemented |
 | `config-server` | 8888 | — | Implemented |
@@ -120,7 +120,7 @@ into six services:
 | Identity and Access | auth-service | `Account`, `Email`, `Role` | Accounts, login, signing the JWT, publishing the JWKS |
 | Customers | customer-service | `Customer`, `TaxNumber`, `DriverLicense`, `DriverProfile` | Customer profile and driver eligibility |
 | Fleet | fleet-service | `Vehicle`, `VehicleCategory`, `Station`, `Transfer`, `VehicleAssignment`, `AcrissCode`, `LicensePlate` | Categories, vehicles and their status, station capacity, transfers, assigning a vehicle at pick-up |
-| Reservations | booking-service `reservation` | Reservation (planned) | Availability, the reservation saga, expiry and no-shows |
+| Reservations | booking-service `reservation` | `Reservation`, `CategoryView`, `CapacityView` | Availability, the reservation saga, expiry and no-shows |
 | Pricing | booking-service `pricing` | Rate cards, seasons, fees, extras, coverages | Quotes |
 | Payments | booking-service `payment` | Payments, deposits, refunds, receipts | Charging a simulated payment provider ([ADR-29](docs/adr/0029-simulated-payments.md)) |
 | Rental | rental-service | `RentalAgreement`, `ContractTerms`, `ReturnInspection`, `Settlement`, `Money` | Pick-up, return inspection, extra charges, settlement |
