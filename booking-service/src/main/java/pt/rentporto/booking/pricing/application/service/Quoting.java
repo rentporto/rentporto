@@ -18,6 +18,7 @@ import pt.rentporto.booking.pricing.domain.exception.QuoteNotFoundException;
 import pt.rentporto.booking.pricing.domain.exception.UnknownCoverageException;
 import pt.rentporto.booking.pricing.domain.model.Coverage;
 import pt.rentporto.booking.pricing.domain.model.CoverageCode;
+import pt.rentporto.booking.pricing.domain.model.ContractTerms;
 import pt.rentporto.booking.pricing.domain.model.DriverAgeBand;
 import pt.rentporto.booking.pricing.domain.model.ExtraChoice;
 import pt.rentporto.booking.pricing.domain.model.Prices;
@@ -123,6 +124,24 @@ public class Quoting implements PricingApi {
                 quote.pickupAt(), quote.returnAt(),
                 quote.driverAgeBand() == DriverAgeBand.UNDER_25 ? AgeBand.UNDER_25 : AgeBand.STANDARD,
                 quote.total().cents());
+    }
+
+    @Override
+    public Terms contractTerms(UUID quoteId) {
+        ContractTerms terms = transaction.execute(status -> quotes.withId(quoteId)
+                .orElseThrow(() -> new QuoteNotFoundException(quoteId))
+                .contractTerms());
+        return new Terms(
+                terms.dailyRate().cents(),
+                terms.extras().stream()
+                        .map(extra -> new Extra(extra.code(), extra.pricePerDayCents(), extra.capCents(),
+                                extra.quantity()))
+                        .toList(),
+                terms.coverage().name(),
+                terms.excess().cents(),
+                terms.deposit().cents(),
+                terms.fuelPricePerLitre().cents(),
+                terms.refuellingFee().cents());
     }
 
     private Quote issueOnce(String idempotencyKey, RentalRequest rental) {

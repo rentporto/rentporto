@@ -1,16 +1,13 @@
 package pt.rentporto.booking.reservation.application.service;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pt.rentporto.booking.reservation.domain.model.CapacityUsage;
 import pt.rentporto.booking.reservation.domain.model.CapacityView;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
 import pt.rentporto.booking.reservation.domain.model.StationCategory;
-import pt.rentporto.booking.reservation.domain.repository.CapacityUsages;
 import pt.rentporto.booking.reservation.domain.repository.CapacityViews;
 import pt.rentporto.booking.reservation.domain.repository.Reservations;
 
@@ -26,14 +23,12 @@ public class OneWayOccupations {
 
     private final Reservations reservations;
     private final CapacityViews capacities;
-    private final CapacityUsages usages;
-    private final Clock clock;
+    private final ReservedCapacity capacity;
 
-    OneWayOccupations(Reservations reservations, CapacityViews capacities, CapacityUsages usages, Clock clock) {
+    OneWayOccupations(Reservations reservations, CapacityViews capacities, ReservedCapacity capacity) {
         this.reservations = reservations;
         this.capacities = capacities;
-        this.usages = usages;
-        this.clock = clock;
+        this.capacity = capacity;
     }
 
     /**
@@ -46,10 +41,10 @@ public class OneWayOccupations {
     @Transactional
     public void vehicleReturned(UUID reservationId, Instant returnedAt) {
         reservations.withId(reservationId).filter(Reservation::oneWay).ifPresent(reservation -> {
-            Optional<CapacityView> capacity = capacities.lock(
+            Optional<CapacityView> published = capacities.lock(
                     new StationCategory(reservation.pickupStation(), reservation.categoryCode()));
             if (reservation.vehicleReturned(returnedAt)
-                    && capacity.filter(view -> reservation.releasableAfter(view.changedAt())).isPresent()) {
+                    && published.filter(view -> reservation.releasableAfter(view.changedAt())).isPresent()) {
                 release(reservation);
             }
         });
@@ -69,10 +64,6 @@ public class OneWayOccupations {
     }
 
     private void release(Reservation reservation) {
-        StationCategory stationCategory = new StationCategory(reservation.pickupStation(), reservation.categoryCode());
-        for (CapacityUsage day : usages.lockFrom(stationCategory, reservation.firstDay(), reservation.firstDay())) {
-            day.release();
-        }
-        reservation.releaseOccupation(clock.instant());
+        capacity.release(reservation);
     }
 }

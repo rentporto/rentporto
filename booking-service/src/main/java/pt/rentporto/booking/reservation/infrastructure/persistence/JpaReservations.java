@@ -1,6 +1,7 @@
 package pt.rentporto.booking.reservation.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceException;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,11 @@ class JpaReservations implements Reservations {
     }
 
     @Override
+    public Optional<Reservation> lock(UUID id) {
+        return Optional.ofNullable(entityManager.find(Reservation.class, id, LockModeType.PESSIMISTIC_WRITE));
+    }
+
+    @Override
     public Optional<Reservation> withIdempotencyKey(UUID customerId, String idempotencyKey) {
         return entityManager.createQuery("""
                         SELECT r FROM Reservation r WHERE r.customerId = :customer AND r.idempotencyKey = :key
@@ -60,7 +66,7 @@ class JpaReservations implements Reservations {
                         SELECT r FROM Reservation r
                         WHERE r.pickupStation = :station AND r.categoryCode = :category
                           AND r.returnStation <> r.pickupStation
-                          AND r.returnedAt IS NOT NULL AND r.occupationReleasedAt IS NULL
+                          AND r.returnedAt IS NOT NULL AND r.capacityReleasedAt IS NULL
                         ORDER BY r.returnedAt
                         """, Reservation.class)
                 .setParameter("station", stationCategory.stationCode())

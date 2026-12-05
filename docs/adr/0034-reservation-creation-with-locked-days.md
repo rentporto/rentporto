@@ -21,7 +21,7 @@ Creating a reservation is the first step of the saga (ADR-06): the capacity, the
 - The uniqueness of the quote and of the key is guaranteed by the `reservation` schema: `UNIQUE (quote_id)` gives 409 `QUOTE_ALREADY_USED`, and `UNIQUE (customer_id, idempotency_key)` makes a concurrent repetition read the reservation stored first.
 - The reservation stores the quote id and the total; the contract terms stay in the immutable quote (ADR-32), which the saga reads through `PricingApi` when it publishes `ReservationConfirmed` (ADR-09, RP-30).
 - The response is 202 with a `Location` to `GET /reservations/{id}`, which a customer can read only for their own reservations (404 for the others) and an agent for any.
-- The events the reservation module publishes to the other modules are a second named interface, `events`, in `application/model/event`, next to the `provided` interface of ADR-31.
+- The events the reservation module publishes to the other modules are a second named interface, `events`, in `application/model/event`, next to the `provided` interface of ADR-31. *Replaced by ADR-36: the payment events, `ReservationPaymentRequested` included, belong to the `payment` module, so the two modules do not depend on each other in a cycle.*
 
 ## Alternatives considered
 
