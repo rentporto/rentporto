@@ -66,6 +66,15 @@ public interface Reservations {
     List<UUID> overdue(Instant now, int limit);
 
     /**
+     * Confirmed reservations not picked up whose pick-up time is at or before an instant, the oldest first.
+     *
+     * @param pickupBefore latest pick-up time
+     * @param limit        most to return
+     * @return their identifiers
+     */
+    List<UUID> notPickedUp(Instant pickupBefore, int limit);
+
+    /**
      * Stores a new reservation.
      *
      * @param reservation the reservation

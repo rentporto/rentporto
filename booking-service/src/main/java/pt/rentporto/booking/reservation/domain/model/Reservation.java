@@ -33,6 +33,9 @@ public class Reservation {
     /** Up to how long before the pick-up a cancellation keeps nothing. */
     public static final Duration FREE_CANCELLATION = Duration.ofHours(48);
 
+    /** How long after the pick-up time a reservation not picked up becomes a no-show. */
+    public static final Duration NO_SHOW_AFTER = Duration.ofHours(2);
+
     /** How far ahead a pick-up can be booked. */
     public static final Duration BOOKING_HORIZON = Duration.ofDays(90);
 
@@ -106,6 +109,12 @@ public class Reservation {
 
     @Column(name = "refund_cents")
     private Long refundCents;
+
+    @Column(name = "picked_up_at")
+    private Instant pickedUpAt;
+
+    @Column(name = "retained_cents")
+    private Long retainedCents;
 
     protected Reservation() {
     }
@@ -307,6 +316,49 @@ public class Reservation {
     }
 
     /**
+     * Records that the customer picked up the vehicle: the reservation is fulfilled by its rental agreement.
+     *
+     * @param at when the vehicle was picked up
+     * @return {@code true} if it was fulfilled now; {@code false} if it was not confirmed, as when the event is
+     *         delivered twice
+     */
+    public boolean fulfil(Instant at) {
+        if (status != ReservationStatus.CONFIRMED) {
+            return false;
+        }
+        status = ReservationStatus.FULFILLED;
+        pickedUpAt = Objects.requireNonNull(at, "at").truncatedTo(ChronoUnit.MICROS);
+        return true;
+    }
+
+    /**
+     * Tells whether the customer did not show up: the reservation is still confirmed 2 hours after its pick-up time.
+     *
+     * @param now current instant
+     * @return {@code true} if it must become a no-show
+     */
+    public boolean noShowAt(Instant now) {
+        return status == ReservationStatus.CONFIRMED && !now.isBefore(pickupAt.plus(NO_SHOW_AFTER));
+    }
+
+    /**
+     * Marks a reservation whose customer did not show up. The price of one day is kept, at most the total, and the
+     * rest is refunded; the capacity must then be released.
+     *
+     * @param now         current instant
+     * @param oneDayCents price of one day of the quote it booked, in cents
+     * @throws IllegalStateException if it is not a no-show at {@code now}
+     */
+    public void markNoShow(Instant now, long oneDayCents) {
+        if (!noShowAt(now)) {
+            throw new IllegalStateException("The reservation " + id + " is not a no-show in " + status);
+        }
+        status = ReservationStatus.NO_SHOW;
+        retainedCents = Math.min(oneDayCents, totalCents);
+        refundCents = totalCents - retainedCents;
+    }
+
+    /**
      * Tells whether the reservation still takes up capacity at its pick-up station.
      *
      * @return {@code true} until its capacity or its open occupation is released
@@ -414,5 +466,13 @@ public class Reservation {
 
     public Long refundCents() {
         return refundCents;
+    }
+
+    public Instant pickedUpAt() {
+        return pickedUpAt;
+    }
+
+    public Long retainedCents() {
+        return retainedCents;
     }
 }
