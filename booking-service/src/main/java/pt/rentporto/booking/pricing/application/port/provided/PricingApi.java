@@ -1,6 +1,7 @@
 package pt.rentporto.booking.pricing.application.port.provided;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -17,6 +18,16 @@ public interface PricingApi {
      *                                                  {@code QUOTE_EXPIRED} if it can no longer be booked
      */
     BookableQuote bookableQuote(UUID quoteId);
+
+    /**
+     * Contract terms frozen in a quote, also once it has expired: a booked quote keeps them for the reservation
+     * (ADR-09, ADR-32).
+     *
+     * @param quoteId quote identifier
+     * @return the terms
+     * @throws pt.rentporto.web.error.BusinessException {@code QUOTE_NOT_FOUND} if there is no such quote
+     */
+    Terms contractTerms(UUID quoteId);
 
     /**
      * What a quote was issued for.
@@ -39,6 +50,42 @@ public interface PricingApi {
             Instant returnAt,
             AgeBand driverAgeBand,
             long totalCents) {
+    }
+
+    /**
+     * Conditions of the rental frozen in a quote.
+     *
+     * @param dailyRateCents         base daily rate of the category, in cents
+     * @param extras                 extras chosen
+     * @param coverage               code of the coverage chosen, e.g. {@code MEDIUM}
+     * @param excessCents            maximum the customer pays for damages, in cents
+     * @param depositCents           security deposit held at pick-up, in cents
+     * @param fuelPricePerLitreCents price per missing litre of fuel, in cents
+     * @param refuellingFeeCents     fee for a vehicle returned with less fuel, in cents
+     */
+    record Terms(
+            long dailyRateCents,
+            List<Extra> extras,
+            String coverage,
+            long excessCents,
+            long depositCents,
+            long fuelPricePerLitreCents,
+            long refuellingFeeCents) {
+
+        public Terms {
+            extras = List.copyOf(extras);
+        }
+    }
+
+    /**
+     * An extra chosen, at the price of the quote.
+     *
+     * @param code             extra code, e.g. {@code CHILD_SEAT}
+     * @param pricePerDayCents price per day of one unit, in cents
+     * @param capCents         most charged for one unit over the rental, in cents
+     * @param quantity         units chosen
+     */
+    record Extra(String code, long pricePerDayCents, long capCents, int quantity) {
     }
 
     /**
