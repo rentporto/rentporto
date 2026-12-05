@@ -43,7 +43,8 @@ public interface ReservationsApi {
             @Valid @RequestBody CreateReservationRequest request);
 
     /**
-     * Reads a reservation. Business error: {@code RESERVATION_NOT_FOUND}. Roles: CUSTOMER (owner), AGENT.
+     * Reads a reservation. Business errors: {@code RESERVATION_NOT_FOUND}, {@code RESERVATION_NOT_OWNED}. Roles:
+     * CUSTOMER (owner), AGENT.
      *
      * @param id reservation identifier
      * @return the reservation
@@ -52,7 +53,8 @@ public interface ReservationsApi {
     ReservationResponse reservation(@PathVariable UUID id);
 
     /**
-     * Lists the reservations of the authenticated customer. Roles: CUSTOMER.
+     * Lists the reservations of the authenticated customer. All states are listed, the most recent first. Roles:
+     * CUSTOMER.
      *
      * @return the reservations
      */
@@ -62,7 +64,7 @@ public interface ReservationsApi {
     /**
      * Cancels a reservation; the penalty is zero up to 48 hours before pick-up and one day afterwards. The response
      * carries a {@code Location} header to follow the refund. Business errors: {@code RESERVATION_NOT_FOUND},
-     * {@code RESERVATION_NOT_CANCELLABLE}. Roles: CUSTOMER (owner), AGENT.
+     * {@code RESERVATION_NOT_OWNED}, {@code RESERVATION_NOT_CANCELLABLE}. Roles: CUSTOMER (owner), AGENT.
      *
      * @param id      reservation identifier
      * @param request reason of the cancellation
@@ -74,7 +76,8 @@ public interface ReservationsApi {
             @PathVariable UUID id, @Valid @RequestBody CancellationRequest request);
 
     /**
-     * Lists the pick-ups scheduled at a station on a day. Roles: AGENT.
+     * Lists the pick-ups expected at a station on a day in Lisbon. These are the confirmed reservations, the earliest
+     * first. Roles: AGENT.
      *
      * @param station code of the station
      * @param date    day of the pick-ups

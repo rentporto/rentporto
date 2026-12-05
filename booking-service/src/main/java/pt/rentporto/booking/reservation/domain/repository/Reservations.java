@@ -75,6 +75,24 @@ public interface Reservations {
     List<UUID> notPickedUp(Instant pickupBefore, int limit);
 
     /**
+     * Reservations of a customer, the most recent first.
+     *
+     * @param customerId customer
+     * @return their reservations
+     */
+    List<Reservation> ofCustomer(UUID customerId);
+
+    /**
+     * Confirmed reservations whose pick-up at a station falls in an interval, the earliest first.
+     *
+     * @param station code of the pick-up station
+     * @param from    start of the interval, included
+     * @param to      end of the interval, excluded
+     * @return the reservations to pick up
+     */
+    List<Reservation> toPickUp(String station, Instant from, Instant to);
+
+    /**
      * Stores a new reservation.
      *
      * @param reservation the reservation

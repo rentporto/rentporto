@@ -204,6 +204,10 @@ class ReservationsTest {
 
         mockMvc.perform(MockMvcRequestBuilders.get("/reservations/" + id)
                         .header(HttpHeaders.AUTHORIZATION, token(UUID.randomUUID())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_OWNED"));
+        mockMvc.perform(MockMvcRequestBuilders.get("/reservations/" + UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, token(customer)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
         mockMvc.perform(MockMvcRequestBuilders.get("/reservations/" + id)

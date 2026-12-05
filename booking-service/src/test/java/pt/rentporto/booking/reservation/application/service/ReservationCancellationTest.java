@@ -207,8 +207,8 @@ class ReservationCancellationTest {
         UUID reservation = confirmed(UUID.randomUUID(), category(), FAR, STATION, UUID.randomUUID());
 
         cancel(reservation, UUID.randomUUID(), "CUSTOMER", null)
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_OWNED"));
         assertThat(reservation(reservation).cancelledAt()).isNull();
     }
 

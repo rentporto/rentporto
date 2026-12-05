@@ -103,6 +103,32 @@ class JpaReservations implements Reservations {
     }
 
     @Override
+    public List<Reservation> ofCustomer(UUID customerId) {
+        return entityManager.createQuery("""
+                        SELECT r FROM Reservation r
+                        WHERE r.customerId = :customer
+                        ORDER BY r.createdAt DESC
+                        """, Reservation.class)
+                .setParameter("customer", customerId)
+                .getResultList();
+    }
+
+    @Override
+    public List<Reservation> toPickUp(String station, Instant from, Instant to) {
+        return entityManager.createQuery("""
+                        SELECT r FROM Reservation r
+                        WHERE r.status = :confirmed AND r.pickupStation = :station
+                          AND r.pickupAt >= :from AND r.pickupAt < :to
+                        ORDER BY r.pickupAt
+                        """, Reservation.class)
+                .setParameter("confirmed", ReservationStatus.CONFIRMED)
+                .setParameter("station", station)
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .getResultList();
+    }
+
+    @Override
     public void add(Reservation reservation) {
         try {
             entityManager.persist(reservation);

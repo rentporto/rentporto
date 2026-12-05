@@ -450,7 +450,9 @@ paths:
       - Receipts
   /reservations:
     get:
-      description: "Lists the pick-ups scheduled at a station on a day. Roles: AGENT."
+      description: |-
+        Lists the pick-ups expected at a station on a day in Lisbon. These are the confirmed reservations, the earliest
+         first. Roles: AGENT.
       operationId: pickUpsOfTheDay
       parameters:
       - description: code of the station
@@ -481,7 +483,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
-      summary: Lists the pick-ups scheduled at a station on a day.
+      summary: Lists the pick-ups expected at a station on a day in Lisbon.
       tags:
       - Reservations
     post:
@@ -526,7 +528,9 @@ paths:
       - Reservations
   /reservations/me:
     get:
-      description: "Lists the reservations of the authenticated customer. Roles: CUSTOMER."
+      description: |-
+        Lists the reservations of the authenticated customer. All states are listed, the most recent first. Roles:
+         CUSTOMER.
       operationId: myReservations
       responses:
         "200":
@@ -548,8 +552,9 @@ paths:
       - Reservations
   /reservations/{id}:
     get:
-      description: "Reads a reservation. Business error: <code>RESERVATION_NOT_FOUND</code>.\
-        \ Roles: CUSTOMER (owner), AGENT."
+      description: |-
+        Reads a reservation. Business errors: <code>RESERVATION_NOT_FOUND</code>, <code>RESERVATION_NOT_OWNED</code>. Roles:
+         CUSTOMER (owner), AGENT.
       operationId: reservation
       parameters:
       - description: reservation identifier
@@ -580,7 +585,7 @@ paths:
       description: |-
         Cancels a reservation; the penalty is zero up to 48 hours before pick-up and one day afterwards. The response
          carries a <code>Location</code> header to follow the refund. Business errors: <code>RESERVATION_NOT_FOUND</code>,
-         <code>RESERVATION_NOT_CANCELLABLE</code>. Roles: CUSTOMER (owner), AGENT.
+         <code>RESERVATION_NOT_OWNED</code>, <code>RESERVATION_NOT_CANCELLABLE</code>. Roles: CUSTOMER (owner), AGENT.
       operationId: cancel
       parameters:
       - description: reservation identifier

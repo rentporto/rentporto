@@ -46,6 +46,8 @@ public abstract class BusinessException extends RuntimeException {
     public enum Category {
         /** The resource does not exist (404). */
         NOT_FOUND,
+        /** The resource exists but belongs to someone else, e.g. the reservation of another customer (403). */
+        FORBIDDEN,
         /** The request conflicts with the current state, e.g. a quote already used (409). */
         CONFLICT,
         /** The request is well formed but breaks a rule, e.g. a driver not eligible (422). */
