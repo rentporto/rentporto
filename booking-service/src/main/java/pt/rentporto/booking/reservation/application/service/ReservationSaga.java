@@ -56,7 +56,7 @@ public class ReservationSaga {
     @Transactional
     public void paymentCompleted(UUID reservationId, UUID paymentId) {
         reservations.lock(reservationId).ifPresentOrElse(reservation -> {
-            if (reservation.confirm()) {
+            if (reservation.confirm(paymentId)) {
                 events.confirmed(reservation, pricing.contractTerms(reservation.quoteId()));
             } else if (reservation.requestLateRefund(clock.instant())) {
                 payments.publishEvent(new RefundPayment(

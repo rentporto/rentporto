@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import pt.rentporto.booking.reservation.domain.exception.BeyondBookingHorizonException;
+import pt.rentporto.booking.reservation.domain.exception.ReservationNotCancellableException;
 
 /**
  * Commitment to deliver a vehicle of a category at a station for a period (ADR-10). Its state is the state of the
@@ -28,6 +29,9 @@ public class Reservation {
 
     /** How long a reservation waits for its prepayment. */
     public static final Duration PAYMENT_WINDOW = Duration.ofMinutes(15);
+
+    /** Up to how long before the pick-up a cancellation keeps nothing. */
+    public static final Duration FREE_CANCELLATION = Duration.ofHours(48);
 
     /** How far ahead a pick-up can be booked. */
     public static final Duration BOOKING_HORIZON = Duration.ofDays(90);
@@ -87,6 +91,21 @@ public class Reservation {
 
     @Column(name = "late_refund_requested_at")
     private Instant lateRefundRequestedAt;
+
+    @Column(name = "payment_id")
+    private UUID paymentId;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancellation_reason")
+    private String cancellationReason;
+
+    @Column(name = "cancellation_fee_cents")
+    private Long cancellationFeeCents;
+
+    @Column(name = "refund_cents")
+    private Long refundCents;
 
     protected Reservation() {
     }
@@ -208,15 +227,38 @@ public class Reservation {
     /**
      * Confirms a reservation whose prepayment was charged (ADR-06).
      *
+     * @param paymentId payment that charged it, refunded if the reservation is cancelled
      * @return {@code true} if it was confirmed now; {@code false} if it was no longer waiting for its payment, as when
      *         the event is delivered twice
      */
-    public boolean confirm() {
+    public boolean confirm(UUID paymentId) {
         if (!awaitsPayment()) {
             return false;
         }
         status = ReservationStatus.CONFIRMED;
+        this.paymentId = Objects.requireNonNull(paymentId, "paymentId");
         return true;
+    }
+
+    /**
+     * Cancels a confirmed reservation before its pick-up. Up to 48 hours before the pick-up nothing is kept; after
+     * that, the price of one day, at most the total. The rest is refunded and the capacity must then be released.
+     *
+     * @param now         current instant
+     * @param oneDayCents price of one day of the quote it booked, in cents
+     * @param reason      why it is cancelled, or {@code null}
+     * @throws ReservationNotCancellableException if it is not confirmed, or its pick-up time has come
+     */
+    public void cancel(Instant now, long oneDayCents, String reason) {
+        if (status != ReservationStatus.CONFIRMED || !now.isBefore(pickupAt)) {
+            throw new ReservationNotCancellableException(id, status);
+        }
+        long fee = now.isAfter(pickupAt.minus(FREE_CANCELLATION)) ? Math.min(oneDayCents, totalCents) : 0;
+        status = ReservationStatus.CANCELLED;
+        cancelledAt = now.truncatedTo(ChronoUnit.MICROS);
+        cancellationReason = reason == null || reason.isBlank() ? null : reason.strip();
+        cancellationFeeCents = fee;
+        refundCents = totalCents - fee;
     }
 
     /**
@@ -352,5 +394,25 @@ public class Reservation {
 
     public Instant lateRefundRequestedAt() {
         return lateRefundRequestedAt;
+    }
+
+    public UUID paymentId() {
+        return paymentId;
+    }
+
+    public Instant cancelledAt() {
+        return cancelledAt;
+    }
+
+    public String cancellationReason() {
+        return cancellationReason;
+    }
+
+    public Long cancellationFeeCents() {
+        return cancellationFeeCents;
+    }
+
+    public Long refundCents() {
+        return refundCents;
     }
 }
