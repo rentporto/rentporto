@@ -37,8 +37,7 @@ import pt.rentporto.web.testing.TestJwt;
 
 /**
  * Before anything is booked, the driver is checked against the category of the quote on the day of the pick-up, with
- * the profile the customer-service computes from the token of the customer. The reservation itself comes in RP-28, so
- * a driver who passes the check still gets 501.
+ * the profile the customer-service computes from the token of the customer.
  */
 @BookingServiceTest
 class DriverEligibilityTest {
@@ -75,7 +74,7 @@ class DriverEligibilityTest {
         UUID quote = quote(category(21, 2), STANDARD_BIRTH_DATE);
         profile(customer, 35, 10, true);
 
-        book(customer, quote).andExpect(status().isNotImplemented());
+        book(customer, quote).andExpect(status().isAccepted());
 
         customers.verify(getRequestedFor(urlPathEqualTo("/internal/customers/" + customer + "/driver-profile"))
                 .withQueryParam("on", equalTo(PICKUP.toString()))
@@ -161,6 +160,7 @@ class DriverEligibilityTest {
         pricingCategories.categoryChanged(code, "Group Q - Test", Instant.now());
         priceList.saveRateCard(code, Money.ofCents(4500));
         fleet.categoryChanged(code, "Group Q - Test", minimumAge, minimumLicenseYears, Instant.now());
+        fleet.capacityChanged("CMP", code, 5, Instant.now());
         return code;
     }
 
