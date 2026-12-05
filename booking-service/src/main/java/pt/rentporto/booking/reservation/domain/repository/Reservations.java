@@ -22,6 +22,15 @@ public interface Reservations {
     Optional<Reservation> withId(UUID id);
 
     /**
+     * Finds a reservation and locks it until the end of the transaction, so that two events of its saga are applied
+     * one after the other.
+     *
+     * @param id reservation identifier
+     * @return the reservation, if it exists
+     */
+    Optional<Reservation> lock(UUID id);
+
+    /**
      * Finds the reservation a customer created with an idempotency key.
      *
      * @param customerId     customer who booked

@@ -83,7 +83,7 @@ public class Reservation {
     private Instant returnedAt;
 
     @Column(name = "occupation_released_at")
-    private Instant occupationReleasedAt;
+    private Instant capacityReleasedAt;
 
     protected Reservation() {
     }
@@ -173,7 +173,7 @@ public class Reservation {
      * @return {@code true} for a one-way reservation whose occupation was not released
      */
     public boolean holdsOpenOccupation() {
-        return oneWay() && occupationReleasedAt == null;
+        return oneWay() && holdsCapacity();
     }
 
     /**
@@ -203,15 +203,53 @@ public class Reservation {
     }
 
     /**
-     * Stops counting the open occupation of the pick-up station.
+     * Confirms a reservation whose prepayment was charged (ADR-06).
+     *
+     * @return {@code true} if it was confirmed now; {@code false} if it was no longer waiting for its payment, as when
+     *         the event is delivered twice
+     */
+    public boolean confirm() {
+        if (!awaitsPayment()) {
+            return false;
+        }
+        status = ReservationStatus.CONFIRMED;
+        return true;
+    }
+
+    /**
+     * Records that the prepayment could not be charged; the capacity must then be released.
+     *
+     * @return {@code true} if the payment failed now; {@code false} if it was no longer waiting for its payment, as
+     *         when the event is delivered twice
+     */
+    public boolean paymentFailed() {
+        if (!awaitsPayment()) {
+            return false;
+        }
+        status = ReservationStatus.PAYMENT_FAILED;
+        return true;
+    }
+
+    /**
+     * Tells whether the reservation still takes up capacity at its pick-up station.
+     *
+     * @return {@code true} until its capacity or its open occupation is released
+     */
+    public boolean holdsCapacity() {
+        return capacityReleasedAt == null;
+    }
+
+    /**
+     * Records that the reservation no longer takes up its pick-up station: its days, or its open occupation, were
+     * freed.
      *
      * @param now current instant
      */
-    public void releaseOccupation(Instant now) {
-        if (!holdsOpenOccupation()) {
-            throw new IllegalStateException("The reservation " + id + " holds no open occupation");
+    public void releaseCapacity(Instant now) {
+        if (!holdsCapacity()) {
+            throw new IllegalStateException("The reservation " + id + " already released its capacity");
         }
-        occupationReleasedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        capacityReleasedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
     }
 
     public UUID id() {
@@ -274,7 +312,7 @@ public class Reservation {
         return returnedAt;
     }
 
-    public Instant occupationReleasedAt() {
-        return occupationReleasedAt;
+    public Instant capacityReleasedAt() {
+        return capacityReleasedAt;
     }
 }
