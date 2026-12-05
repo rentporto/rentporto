@@ -2,6 +2,7 @@ package pt.rentporto.booking.reservation.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import pt.rentporto.booking.reservation.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.reservation.domain.exception.QuoteAlreadyUsedException;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
+import pt.rentporto.booking.reservation.domain.model.StationCategory;
 import pt.rentporto.booking.reservation.domain.repository.Reservations;
 
 /**
@@ -50,6 +52,20 @@ class JpaReservations implements Reservations {
                 .setMaxResults(1)
                 .getResultList()
                 .isEmpty();
+    }
+
+    @Override
+    public List<Reservation> returnedWithOpenOccupation(StationCategory stationCategory) {
+        return entityManager.createQuery("""
+                        SELECT r FROM Reservation r
+                        WHERE r.pickupStation = :station AND r.categoryCode = :category
+                          AND r.returnStation <> r.pickupStation
+                          AND r.returnedAt IS NOT NULL AND r.occupationReleasedAt IS NULL
+                        ORDER BY r.returnedAt
+                        """, Reservation.class)
+                .setParameter("station", stationCategory.stationCode())
+                .setParameter("category", stationCategory.categoryCode())
+                .getResultList();
     }
 
     @Override

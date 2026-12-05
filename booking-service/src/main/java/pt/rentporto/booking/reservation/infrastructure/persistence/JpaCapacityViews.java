@@ -1,6 +1,7 @@
 package pt.rentporto.booking.reservation.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -24,6 +25,11 @@ class JpaCapacityViews implements CapacityViews {
     @Override
     public Optional<CapacityView> of(StationCategory id) {
         return Optional.ofNullable(entityManager.find(CapacityView.class, id));
+    }
+
+    @Override
+    public Optional<CapacityView> lock(StationCategory id) {
+        return Optional.ofNullable(entityManager.find(CapacityView.class, id, LockModeType.PESSIMISTIC_WRITE));
     }
 
     @Override
