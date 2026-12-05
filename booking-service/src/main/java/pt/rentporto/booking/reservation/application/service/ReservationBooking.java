@@ -10,7 +10,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.rentporto.booking.pricing.application.port.provided.PricingApi.BookableQuote;
-import pt.rentporto.booking.reservation.application.model.event.ReservationPaymentRequested;
+import pt.rentporto.booking.payment.application.model.event.ReservationPaymentRequested;
 import pt.rentporto.booking.reservation.domain.exception.BeyondBookingHorizonException;
 import pt.rentporto.booking.reservation.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.reservation.domain.exception.NoAvailabilityException;
