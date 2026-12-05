@@ -121,7 +121,8 @@ public class Quoting implements PricingApi {
         Quote quote = validQuote(quoteId);
         return new BookableQuote(quote.id(), quote.categoryCode(), quote.pickupStation(), quote.returnStation(),
                 quote.pickupAt(), quote.returnAt(),
-                quote.driverAgeBand() == DriverAgeBand.UNDER_25 ? AgeBand.UNDER_25 : AgeBand.STANDARD);
+                quote.driverAgeBand() == DriverAgeBand.UNDER_25 ? AgeBand.UNDER_25 : AgeBand.STANDARD,
+                quote.total().cents());
     }
 
     private Quote issueOnce(String idempotencyKey, RentalRequest rental) {
