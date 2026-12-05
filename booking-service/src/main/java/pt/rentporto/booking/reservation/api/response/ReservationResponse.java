@@ -53,9 +53,13 @@ public record ReservationResponse(
                 new RentalPeriod(utc(reservation.pickupAt()), utc(reservation.returnAt())),
                 Money.ofCents(reservation.totalCents()),
                 reservation.awaitsPayment() ? utc(reservation.paymentDeadline()) : null,
-                null,
-                null,
+                money(reservation.cancellationFeeCents()),
+                money(reservation.refundCents()),
                 utc(reservation.createdAt()));
+    }
+
+    private static Money money(Long cents) {
+        return cents == null ? null : Money.ofCents(cents);
     }
 
     private static OffsetDateTime utc(Instant instant) {
