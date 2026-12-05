@@ -12,10 +12,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import pt.rentporto.booking.reservation.domain.exception.BeyondBookingHorizonException;
 import pt.rentporto.booking.reservation.domain.exception.NoAvailabilityException;
+import pt.rentporto.booking.reservation.domain.exception.ReservationNotCancellableException;
 
 class ReservationTest {
 
     private static final Instant NOW = Instant.parse("2027-01-10T10:00:00.123456789Z");
+    private static final Instant PICKUP = Instant.parse("2027-02-01T09:00:00Z");
 
     @Test
     void aNewReservationWaitsFifteenMinutesForItsPrepayment() {
@@ -59,15 +61,15 @@ class ReservationTest {
         Reservation confirmed = reservation();
         Reservation failed = reservation();
 
-        assertThat(confirmed.confirm()).isTrue();
-        assertThat(confirmed.confirm()).isFalse();
+        assertThat(confirmed.confirm(UUID.randomUUID())).isTrue();
+        assertThat(confirmed.confirm(UUID.randomUUID())).isFalse();
         assertThat(confirmed.paymentFailed()).isFalse();
         assertThat(confirmed.status()).isEqualTo(ReservationStatus.CONFIRMED);
         assertThat(confirmed.awaitsPayment()).isFalse();
 
         assertThat(failed.paymentFailed()).isTrue();
         assertThat(failed.paymentFailed()).isFalse();
-        assertThat(failed.confirm()).isFalse();
+        assertThat(failed.confirm(UUID.randomUUID())).isFalse();
         assertThat(failed.status()).isEqualTo(ReservationStatus.PAYMENT_FAILED);
     }
 
@@ -90,13 +92,13 @@ class ReservationTest {
         assertThat(reservation.expire(reservation.paymentDeadline())).isTrue();
         assertThat(reservation.status()).isEqualTo(ReservationStatus.EXPIRED);
         assertThat(reservation.expire(reservation.paymentDeadline().plusSeconds(60))).isFalse();
-        assertThat(reservation.confirm()).isFalse();
+        assertThat(reservation.confirm(UUID.randomUUID())).isFalse();
     }
 
     @Test
     void aConfirmedReservationDoesNotExpire() {
         Reservation reservation = reservation();
-        reservation.confirm();
+        reservation.confirm(UUID.randomUUID());
 
         assertThat(reservation.expire(reservation.paymentDeadline().plusSeconds(60))).isFalse();
         assertThat(reservation.status()).isEqualTo(ReservationStatus.CONFIRMED);
@@ -111,6 +113,67 @@ class ReservationTest {
         assertThat(pending.requestLateRefund(NOW)).isFalse();
         assertThat(expired.requestLateRefund(NOW)).isTrue();
         assertThat(expired.requestLateRefund(NOW)).isFalse();
+    }
+
+    @Test
+    void aCancellationUpToFortyEightHoursBeforeThePickUpRefundsTheTotal() {
+        Reservation reservation = confirmed();
+        UUID payment = reservation.paymentId();
+
+        reservation.cancel(PICKUP.minus(Duration.ofHours(48)), 9676, "  Plans changed  ");
+
+        assertThat(reservation.status()).isEqualTo(ReservationStatus.CANCELLED);
+        assertThat(reservation.cancellationFeeCents()).isZero();
+        assertThat(reservation.refundCents()).isEqualTo(29028);
+        assertThat(reservation.cancellationReason()).isEqualTo("Plans changed");
+        assertThat(reservation.paymentId()).isEqualTo(payment);
+    }
+
+    @Test
+    void aCancellationLessThanFortyEightHoursBeforeThePickUpKeepsOneDay() {
+        Reservation reservation = confirmed();
+
+        reservation.cancel(PICKUP.minus(Duration.ofHours(48)).plusNanos(1000), 9676, null);
+
+        assertThat(reservation.status()).isEqualTo(ReservationStatus.CANCELLED);
+        assertThat(reservation.cancellationFeeCents()).isEqualTo(9676);
+        assertThat(reservation.refundCents()).isEqualTo(29028 - 9676);
+        assertThat(reservation.cancellationReason()).isNull();
+    }
+
+    @Test
+    void aLateCancellationKeepsAtMostTheTotal() {
+        Reservation reservation = confirmed();
+
+        reservation.cancel(PICKUP.minusSeconds(60), 40000, null);
+
+        assertThat(reservation.cancellationFeeCents()).isEqualTo(29028);
+        assertThat(reservation.refundCents()).isZero();
+    }
+
+    @Test
+    void onlyAConfirmedReservationBeforeItsPickUpCanBeCancelled() {
+        Reservation pending = reservation();
+        Reservation expired = reservation();
+        expired.expire(expired.paymentDeadline());
+        Reservation cancelled = confirmed();
+        cancelled.cancel(NOW, 9676, null);
+        Reservation pickUpCame = confirmed();
+
+        for (Reservation reservation : List.of(pending, expired, cancelled)) {
+            assertThatThrownBy(() -> reservation.cancel(NOW, 9676, null))
+                    .isInstanceOf(ReservationNotCancellableException.class)
+                    .hasFieldOrPropertyWithValue("code", "RESERVATION_NOT_CANCELLABLE");
+        }
+        assertThatThrownBy(() -> pickUpCame.cancel(PICKUP, 9676, null))
+                .isInstanceOf(ReservationNotCancellableException.class);
+        assertThat(pickUpCame.status()).isEqualTo(ReservationStatus.CONFIRMED);
+    }
+
+    private static Reservation confirmed() {
+        Reservation reservation = reservation();
+        reservation.confirm(UUID.randomUUID());
+        return reservation;
     }
 
     private static Reservation reservation() {
