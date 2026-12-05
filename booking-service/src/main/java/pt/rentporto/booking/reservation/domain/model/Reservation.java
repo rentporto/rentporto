@@ -85,6 +85,9 @@ public class Reservation {
     @Column(name = "occupation_released_at")
     private Instant capacityReleasedAt;
 
+    @Column(name = "late_refund_requested_at")
+    private Instant lateRefundRequestedAt;
+
     protected Reservation() {
     }
 
@@ -231,6 +234,37 @@ public class Reservation {
     }
 
     /**
+     * Expires a reservation whose prepayment did not complete within its 15 minutes; the capacity must then be
+     * released.
+     *
+     * @param now current instant
+     * @return {@code true} if it expired now; {@code false} if it is no longer waiting for its payment, or its
+     *         deadline has not passed yet
+     */
+    public boolean expire(Instant now) {
+        if (!awaitsPayment() || now.isBefore(paymentDeadline)) {
+            return false;
+        }
+        status = ReservationStatus.EXPIRED;
+        return true;
+    }
+
+    /**
+     * Records that a payment completed after the reservation expired must be refunded in full, once.
+     *
+     * @param now current instant
+     * @return {@code true} if the refund is requested now; {@code false} if the reservation did not expire or its
+     *         refund was already requested, as when the payment is delivered twice
+     */
+    public boolean requestLateRefund(Instant now) {
+        if (status != ReservationStatus.EXPIRED || lateRefundRequestedAt != null) {
+            return false;
+        }
+        lateRefundRequestedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        return true;
+    }
+
+    /**
      * Tells whether the reservation still takes up capacity at its pick-up station.
      *
      * @return {@code true} until its capacity or its open occupation is released
@@ -314,5 +348,9 @@ public class Reservation {
 
     public Instant capacityReleasedAt() {
         return capacityReleasedAt;
+    }
+
+    public Instant lateRefundRequestedAt() {
+        return lateRefundRequestedAt;
     }
 }

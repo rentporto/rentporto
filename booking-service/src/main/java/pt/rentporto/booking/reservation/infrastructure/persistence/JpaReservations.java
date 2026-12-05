@@ -3,6 +3,7 @@ package pt.rentporto.booking.reservation.infrastructure.persistence;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import pt.rentporto.booking.reservation.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.reservation.domain.exception.QuoteAlreadyUsedException;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
+import pt.rentporto.booking.reservation.domain.model.ReservationStatus;
 import pt.rentporto.booking.reservation.domain.model.StationCategory;
 import pt.rentporto.booking.reservation.domain.repository.Reservations;
 
@@ -71,6 +73,19 @@ class JpaReservations implements Reservations {
                         """, Reservation.class)
                 .setParameter("station", stationCategory.stationCode())
                 .setParameter("category", stationCategory.categoryCode())
+                .getResultList();
+    }
+
+    @Override
+    public List<UUID> overdue(Instant now, int limit) {
+        return entityManager.createQuery("""
+                        SELECT r.id FROM Reservation r
+                        WHERE r.status = :pending AND r.paymentDeadline <= :now
+                        ORDER BY r.paymentDeadline
+                        """, UUID.class)
+                .setParameter("pending", ReservationStatus.PENDING_PAYMENT)
+                .setParameter("now", now)
+                .setMaxResults(limit)
                 .getResultList();
     }
 
