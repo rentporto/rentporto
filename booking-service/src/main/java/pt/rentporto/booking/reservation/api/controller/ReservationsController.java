@@ -16,7 +16,6 @@ import pt.rentporto.booking.reservation.application.service.ReservationBooking;
 import pt.rentporto.booking.reservation.application.service.ReservationCancellation;
 import pt.rentporto.booking.reservation.application.service.ReservationQueries;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
-import pt.rentporto.web.error.EndpointNotImplementedException;
 import pt.rentporto.web.security.AuthenticatedUser;
 
 @RestController
@@ -52,7 +51,7 @@ class ReservationsController implements ReservationsApi {
     @Override
     @PreAuthorize("hasRole('CUSTOMER')")
     public List<ReservationResponse> myReservations() {
-        throw new EndpointNotImplementedException();
+        return queries.ofCustomer(AuthenticatedUser.id()).stream().map(ReservationResponse::from).toList();
     }
 
     @Override
@@ -65,7 +64,7 @@ class ReservationsController implements ReservationsApi {
     @Override
     @PreAuthorize("hasRole('AGENT')")
     public List<ReservationResponse> pickUpsOfTheDay(String station, LocalDate date) {
-        throw new EndpointNotImplementedException();
+        return queries.pickUps(station, date).stream().map(ReservationResponse::from).toList();
     }
 
     private static ResponseEntity<ReservationResponse> accepted(Reservation reservation) {

@@ -48,15 +48,16 @@ public class ReservationCancellation {
      * @param customerId customer who asks, or {@code null} for an agent
      * @param reason     why it is cancelled, or {@code null}
      * @return the reservation, {@code CANCELLED}
-     * @throws ReservationNotFoundException if there is no such reservation, or it is of another customer
+     * @throws ReservationNotFoundException if there is no such reservation
+     * @throws pt.rentporto.booking.reservation.domain.exception.ReservationNotOwnedException if it is of another
+     *         customer
      * @throws pt.rentporto.booking.reservation.domain.exception.ReservationNotCancellableException if it is not
      *         confirmed, or its pick-up time has come
      */
     @Transactional
     public Reservation cancel(UUID id, UUID customerId, String reason) {
-        Reservation reservation = reservations.lock(id)
-                .filter(found -> customerId == null || found.customerId().equals(customerId))
-                .orElseThrow(() -> new ReservationNotFoundException(id));
+        Reservation reservation = reservations.lock(id).orElseThrow(() -> new ReservationNotFoundException(id));
+        ReservationQueries.requireOwner(reservation, customerId);
         reservation.cancel(clock.instant(), pricing.oneDayCents(reservation.quoteId()), reason);
         if (reservation.holdsCapacity()) {
             capacity.release(reservation);
