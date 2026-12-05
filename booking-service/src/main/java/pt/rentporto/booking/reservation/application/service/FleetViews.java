@@ -19,10 +19,12 @@ public class FleetViews {
 
     private final CategoryViews categories;
     private final CapacityViews capacities;
+    private final OneWayOccupations occupations;
 
-    FleetViews(CategoryViews categories, CapacityViews capacities) {
+    FleetViews(CategoryViews categories, CapacityViews capacities, OneWayOccupations occupations) {
         this.categories = categories;
         this.capacities = capacities;
+        this.occupations = occupations;
     }
 
     /**
@@ -42,7 +44,8 @@ public class FleetViews {
     }
 
     /**
-     * Records the capacity of a category at a station, which replaces the previous one.
+     * Records the capacity of a category at a station, which replaces the previous one. A capacity published after
+     * the return of a one-way vehicle no longer counts that vehicle, so its open occupation stops counting (ADR-35).
      *
      * @param stationCode  station code
      * @param categoryCode ACRISS code of the category
@@ -52,8 +55,13 @@ public class FleetViews {
     @Transactional
     public void capacityChanged(String stationCode, String categoryCode, int capacity, Instant changedAt) {
         StationCategory id = new StationCategory(stationCode, categoryCode);
-        capacities.of(id).ifPresentOrElse(
-                view -> view.change(capacity, changedAt),
-                () -> capacities.add(CapacityView.of(id, capacity, changedAt)));
+        CapacityView view = capacities.lock(id).orElse(null);
+        if (view == null) {
+            view = CapacityView.of(id, capacity, changedAt);
+            capacities.add(view);
+        } else {
+            view.change(capacity, changedAt);
+        }
+        occupations.capacityPublished(id, view.changedAt());
     }
 }
