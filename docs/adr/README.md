@@ -44,3 +44,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-36](0036-completing-the-reservation-saga.md) | Completing the reservation saga with the outcome of the payment | Accepted |
 | [ADR-37](0037-expiry-and-late-payment.md) | Expiry of unpaid reservations and refund of a late payment | Accepted |
 | [ADR-38](0038-reservation-cancellation.md) | Cancellation of a reservation and its fee | Accepted |
+| [ADR-39](0039-pick-up-and-no-show.md) | Pick-up and no-show of a reservation | Accepted |
