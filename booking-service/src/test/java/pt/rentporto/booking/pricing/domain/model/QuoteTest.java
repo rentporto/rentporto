@@ -33,6 +33,14 @@ class QuoteTest {
     }
 
     @Test
+    void oneDayIsTheTotalDividedByTheDaysRoundedOnce() {
+        // 21236 / 3 = 7078.67 → 7079
+        Quote quote = issue(RateCard.create(economy, Money.ofCents(4555), NOW), PICKUP.plus(Duration.ofDays(3)));
+
+        assertThat(quote.oneDay()).isEqualTo(Money.ofCents(7079));
+    }
+
+    @Test
     void theQuoteTakesTheExcessAndDepositOfTheCoverageAndExpiresAfterFifteenMinutes() {
         Quote quote = issue(RateCard.create(economy, Money.ofCents(4500), NOW), PICKUP.plus(Duration.ofDays(1)));
 

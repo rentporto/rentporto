@@ -127,6 +127,14 @@ public class Quoting implements PricingApi {
     }
 
     @Override
+    public long oneDayCents(UUID quoteId) {
+        return transaction.execute(status -> quotes.withId(quoteId)
+                .orElseThrow(() -> new QuoteNotFoundException(quoteId))
+                .oneDay()
+                .cents());
+    }
+
+    @Override
     public Terms contractTerms(UUID quoteId) {
         ContractTerms terms = transaction.execute(status -> quotes.withId(quoteId)
                 .orElseThrow(() -> new QuoteNotFoundException(quoteId))
