@@ -30,6 +30,16 @@ public interface PricingApi {
     Terms contractTerms(UUID quoteId);
 
     /**
+     * Price of one day of a quote, also once it has expired: its total divided by its days, rounded to the cent. A
+     * cancellation less than 48 hours before the pick-up keeps it (ADR-14, ADR-38).
+     *
+     * @param quoteId quote identifier
+     * @return the price of one day, in cents
+     * @throws pt.rentporto.web.error.BusinessException {@code QUOTE_NOT_FOUND} if there is no such quote
+     */
+    long oneDayCents(UUID quoteId);
+
+    /**
      * What a quote was issued for.
      *
      * @param quoteId       quote identifier

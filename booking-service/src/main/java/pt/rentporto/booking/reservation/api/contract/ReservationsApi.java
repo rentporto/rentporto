@@ -61,8 +61,8 @@ public interface ReservationsApi {
 
     /**
      * Cancels a reservation; the penalty is zero up to 48 hours before pick-up and one day afterwards. The response
-     * carries a {@code Location} header to follow the refund. Business error: {@code RESERVATION_NOT_CANCELLABLE}.
-     * Roles: CUSTOMER (owner), AGENT.
+     * carries a {@code Location} header to follow the refund. Business errors: {@code RESERVATION_NOT_FOUND},
+     * {@code RESERVATION_NOT_CANCELLABLE}. Roles: CUSTOMER (owner), AGENT.
      *
      * @param id      reservation identifier
      * @param request reason of the cancellation
@@ -70,7 +70,8 @@ public interface ReservationsApi {
      */
     @PostMapping("/reservations/{id}/cancellation")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    ReservationResponse cancel(@PathVariable UUID id, @Valid @RequestBody CancellationRequest request);
+    ResponseEntity<ReservationResponse> cancel(
+            @PathVariable UUID id, @Valid @RequestBody CancellationRequest request);
 
     /**
      * Lists the pick-ups scheduled at a station on a day. Roles: AGENT.

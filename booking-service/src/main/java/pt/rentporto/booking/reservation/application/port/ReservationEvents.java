@@ -23,4 +23,11 @@ public interface ReservationEvents {
      * @param reservation the reservation, {@code EXPIRED}
      */
     void expired(Reservation reservation);
+
+    /**
+     * Publishes {@code ReservationCancelled} with the fee kept and the amount refunded.
+     *
+     * @param reservation the reservation, {@code CANCELLED}
+     */
+    void cancelled(Reservation reservation);
 }

@@ -43,3 +43,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-35](0035-one-way-rule-in-capacity.md) | One-way rule in capacity: an open occupation until the return and the new capacity | Accepted |
 | [ADR-36](0036-completing-the-reservation-saga.md) | Completing the reservation saga with the outcome of the payment | Accepted |
 | [ADR-37](0037-expiry-and-late-payment.md) | Expiry of unpaid reservations and refund of a late payment | Accepted |
+| [ADR-38](0038-reservation-cancellation.md) | Cancellation of a reservation and its fee | Accepted |

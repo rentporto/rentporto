@@ -579,8 +579,8 @@ paths:
     post:
       description: |-
         Cancels a reservation; the penalty is zero up to 48 hours before pick-up and one day afterwards. The response
-         carries a <code>Location</code> header to follow the refund. Business error: <code>RESERVATION_NOT_CANCELLABLE</code>.
-         Roles: CUSTOMER (owner), AGENT.
+         carries a <code>Location</code> header to follow the refund. Business errors: <code>RESERVATION_NOT_FOUND</code>,
+         <code>RESERVATION_NOT_CANCELLABLE</code>. Roles: CUSTOMER (owner), AGENT.
       operationId: cancel
       parameters:
       - description: reservation identifier
@@ -689,7 +689,9 @@ components:
       properties:
         reason:
           type: string
-          description: why the reservation is cancelled; optional
+          description: "why the reservation is cancelled; optional, at most 500 characters"
+          maxLength: 500
+          minLength: 0
     ContractExtra:
       type: object
       description: "Extra chosen in a quote, at the price agreed when the quote was\

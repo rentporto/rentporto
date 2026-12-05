@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -205,6 +206,18 @@ public class Quote {
     public ContractTerms contractTerms() {
         return new ContractTerms(Money.ofCents(dailyRateCents), extras, coverage, excess(), securityDeposit(),
                 Money.ofCents(fuelPricePerLitreCents), Money.ofCents(refuellingFeeCents));
+    }
+
+    /**
+     * Price of one day of the rental: the total, VAT included, divided by the days charged, rounded once to the cent
+     * with {@code HALF_UP} (ADR-14). It is what a late cancellation keeps.
+     *
+     * @return the price of one day
+     */
+    public Money oneDay() {
+        return Money.ofCents(BigDecimal.valueOf(totalCents)
+                .divide(BigDecimal.valueOf(rentalDays), 0, RoundingMode.HALF_UP)
+                .longValueExact());
     }
 
     /**

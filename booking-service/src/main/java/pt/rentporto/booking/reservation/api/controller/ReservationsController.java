@@ -13,6 +13,7 @@ import pt.rentporto.booking.reservation.api.request.CancellationRequest;
 import pt.rentporto.booking.reservation.api.request.CreateReservationRequest;
 import pt.rentporto.booking.reservation.api.response.ReservationResponse;
 import pt.rentporto.booking.reservation.application.service.ReservationBooking;
+import pt.rentporto.booking.reservation.application.service.ReservationCancellation;
 import pt.rentporto.booking.reservation.application.service.ReservationQueries;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
 import pt.rentporto.web.error.EndpointNotImplementedException;
@@ -23,10 +24,13 @@ class ReservationsController implements ReservationsApi {
 
     private final ReservationBooking booking;
     private final ReservationQueries queries;
+    private final ReservationCancellation cancellation;
 
-    ReservationsController(ReservationBooking booking, ReservationQueries queries) {
+    ReservationsController(
+            ReservationBooking booking, ReservationQueries queries, ReservationCancellation cancellation) {
         this.booking = booking;
         this.queries = queries;
+        this.cancellation = cancellation;
     }
 
     @Override
@@ -35,11 +39,7 @@ class ReservationsController implements ReservationsApi {
             String idempotencyKey, CreateReservationRequest request) {
         Reservation reservation =
                 booking.book(AuthenticatedUser.id(), idempotencyKey, request.quoteId(), request.paymentMethodId());
-        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/reservations/{id}")
-                .buildAndExpand(reservation.id())
-                .toUri();
-        return ResponseEntity.accepted().location(location).body(ReservationResponse.from(reservation));
+        return accepted(reservation);
     }
 
     @Override
@@ -57,13 +57,22 @@ class ReservationsController implements ReservationsApi {
 
     @Override
     @PreAuthorize("hasAnyRole('CUSTOMER', 'AGENT')")
-    public ReservationResponse cancel(UUID id, CancellationRequest request) {
-        throw new EndpointNotImplementedException();
+    public ResponseEntity<ReservationResponse> cancel(UUID id, CancellationRequest request) {
+        UUID customer = AuthenticatedUser.hasRole("AGENT") ? null : AuthenticatedUser.id();
+        return accepted(cancellation.cancel(id, customer, request.reason()));
     }
 
     @Override
     @PreAuthorize("hasRole('AGENT')")
     public List<ReservationResponse> pickUpsOfTheDay(String station, LocalDate date) {
         throw new EndpointNotImplementedException();
+    }
+
+    private static ResponseEntity<ReservationResponse> accepted(Reservation reservation) {
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/reservations/{id}")
+                .buildAndExpand(reservation.id())
+                .toUri();
+        return ResponseEntity.accepted().location(location).body(ReservationResponse.from(reservation));
     }
 }
