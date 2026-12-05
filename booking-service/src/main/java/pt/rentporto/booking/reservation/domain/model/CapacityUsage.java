@@ -8,6 +8,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.Objects;
+import pt.rentporto.booking.reservation.domain.exception.NoAvailabilityException;
 
 /**
  * Vehicles of a category already reserved at a station on one day. The reservations add to it; the availability
@@ -42,6 +43,19 @@ public class CapacityUsage {
         usage.id = new Key(stationCategory, day);
         usage.reserved = reserved;
         return usage;
+    }
+
+    /**
+     * Takes up one more vehicle on the day.
+     *
+     * @param capacity vehicles of the category the station can deliver
+     * @throws NoAvailabilityException if every vehicle is already reserved on the day
+     */
+    public void occupy(int capacity) {
+        if (reserved >= capacity) {
+            throw new NoAvailabilityException(id.stationCategory(), id.day());
+        }
+        reserved++;
     }
 
     public StationCategory stationCategory() {
