@@ -30,4 +30,11 @@ public interface ReservationEvents {
      * @param reservation the reservation, {@code CANCELLED}
      */
     void cancelled(Reservation reservation);
+
+    /**
+     * Publishes {@code ReservationNoShow} with the amount kept.
+     *
+     * @param reservation the reservation, {@code NO_SHOW}
+     */
+    void noShow(Reservation reservation);
 }

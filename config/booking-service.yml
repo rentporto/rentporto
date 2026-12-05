@@ -17,3 +17,5 @@ rentporto:
   reservation:
     expiry:
       poll-interval: 30s
+    no-show:
+      poll-interval: 1m

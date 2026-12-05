@@ -16,6 +16,7 @@ import pt.rentporto.events.reservation.ContractTerms;
 import pt.rentporto.events.reservation.ReservationCancelled;
 import pt.rentporto.events.reservation.ReservationConfirmed;
 import pt.rentporto.events.reservation.ReservationExpired;
+import pt.rentporto.events.reservation.ReservationNoShow;
 import pt.rentporto.events.topology.RoutingKeys;
 import pt.rentporto.messaging.outbox.OutboxWriter;
 
@@ -77,5 +78,13 @@ class OutboxReservationEvents implements ReservationEvents {
                 Money.ofCents(reservation.cancellationFeeCents()), Money.ofCents(reservation.refundCents()));
         outbox.publish(RoutingKeys.RESERVATION_CANCELLED, new EventEnvelope<>(UUID.randomUUID(),
                 ReservationCancelled.class.getSimpleName(), 1, clock.instant(), reservation.id().toString(), event));
+    }
+
+    @Override
+    public void noShow(Reservation reservation) {
+        ReservationNoShow event = new ReservationNoShow(
+                reservation.id(), reservation.customerId(), Money.ofCents(reservation.retainedCents()));
+        outbox.publish(RoutingKeys.RESERVATION_NO_SHOW, new EventEnvelope<>(UUID.randomUUID(),
+                ReservationNoShow.class.getSimpleName(), 1, clock.instant(), reservation.id().toString(), event));
     }
 }
