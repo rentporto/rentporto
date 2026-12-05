@@ -11,7 +11,7 @@ A customer, or an agent at the desk, cancels a reservation. The policy of the pr
 
 ## Decision
 
-- **What can be cancelled:** only a `CONFIRMED` reservation whose pick-up time has not come. Any other state (`PENDING_PAYMENT`, `PAYMENT_FAILED`, `EXPIRED`, `CANCELLED`, `NO_SHOW`, `FULFILLED`), or a pick-up time already reached, answers `409 RESERVATION_NOT_CANCELLABLE`. A reservation of another customer answers `404 RESERVATION_NOT_FOUND`, like reading it; an agent cancels any reservation.
+- **What can be cancelled:** only a `CONFIRMED` reservation whose pick-up time has not come. Any other state (`PENDING_PAYMENT`, `PAYMENT_FAILED`, `EXPIRED`, `CANCELLED`, `NO_SHOW`, `FULFILLED`), or a pick-up time already reached, answers `409 RESERVATION_NOT_CANCELLABLE`. A reservation of another customer answers `404 RESERVATION_NOT_FOUND`, like reading it; an agent cancels any reservation. *Replaced by ADR-40: it answers `403 RESERVATION_NOT_OWNED`.*
 - **Fee:** zero when the cancellation is at most 48 hours before the pick-up instant, 48 hours included. After that, the price of one day: the total of the quote, VAT included, divided by its days, rounded once with `HALF_UP` (ADR-14), and never more than the total. The `pricing` module computes it from the immutable quote (`PricingApi.oneDayCents`, ADR-32).
 - **Saga:** in one transaction, with the reservation locked like the outcome of its payment and its expiry (ADR-36, ADR-37):
   - it becomes `CANCELLED` with its fee, its refund, its optional reason (at most 500 characters) and when;
