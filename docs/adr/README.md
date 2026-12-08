@@ -34,7 +34,7 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-26](0026-grafana-dashboard.md) | Grafana dashboard as code: histograms, RabbitMQ queues and business states | Accepted |
 | [ADR-27](0027-swagger-ui-aggregated-in-the-gateway.md) | Swagger UI aggregated in the gateway, without the internal endpoints and with the requests through the gateway | Accepted |
 | [ADR-28](0028-booking-service-autoscaling.md) | Autoscaling of the booking-service by CPU, between 2 and 3 replicas | Accepted |
-| [ADR-29](0029-simulated-payments.md) | Payments with a simulated provider and test cards, instead of Stripe | Accepted |
+| [ADR-29](0029-simulated-payments.md) | Payments with a simulated provider and test cards | Accepted |
 | [ADR-30](0030-package-organisation.md) | Package organisation by kind of file in every layer, in the shared libraries and in the tests | Accepted |
 | [ADR-31](0031-module-schemas-and-event-registry.md) | Module schemas migrated by Flyway and the event publication registry in JPA | Accepted |
 | [ADR-32](0032-immutable-quotes-with-contract-terms.md) | Immutable quotes with their contract terms, and their expiry | Accepted |
@@ -46,3 +46,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-38](0038-reservation-cancellation.md) | Cancellation of a reservation and its fee | Accepted |
 | [ADR-39](0039-pick-up-and-no-show.md) | Pick-up and no-show of a reservation | Accepted |
 | [ADR-40](0040-viewing-reservations.md) | Viewing reservations, and the reservation of another customer | Accepted |
+| [ADR-41](0041-payment-provider-port.md) | The PaymentProvider port and the simulated provider | Accepted |
