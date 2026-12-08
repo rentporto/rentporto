@@ -180,7 +180,10 @@ class ReservationCancellationTest {
         cancel(cancelled, customer, "CUSTOMER", null).andExpect(status().isAccepted());
         UUID expired = book(customer, category, FAR, STATION);
         MovingClock clock = new MovingClock(Instant.now().plus(Duration.ofMinutes(16)));
-        new ReservationExpiry(reservations, capacity, reservationEvents, transaction, clock).expireOverdue();
+        ReservationExpiry expiry = new ReservationExpiry(reservations, capacity, reservationEvents, transaction, clock);
+        while (expiry.expireOverdue() > 0) {
+            // a run takes at most a batch, the oldest first, and other tests leave reservations waiting for payment
+        }
 
         for (UUID reservation : List.of(cancelled, expired)) {
             cancel(reservation, customer, "CUSTOMER", null)

@@ -100,12 +100,12 @@ class ReservationExpiryTest {
         ReservationExpiry expiry = expiry();
 
         clock.at(Instant.now().plus(Duration.ofMinutes(14)));
-        expiry.expireOverdue();
+        expireAll(expiry);
         assertThat(reservation(reservation).status()).isEqualTo(ReservationStatus.PENDING_PAYMENT);
         assertThat(reserved(category)).containsExactly(1, 1, 1, 1);
 
         clock.at(Instant.now().plus(Duration.ofMinutes(16)));
-        expiry.expireOverdue();
+        expireAll(expiry);
 
         assertThat(reservation(reservation).status()).isEqualTo(ReservationStatus.EXPIRED);
         assertThat(reservation(reservation).holdsCapacity()).isFalse();
@@ -115,7 +115,7 @@ class ReservationExpiryTest {
         assertThat((String) JsonPath.read(expired.getFirst(), "$.type")).isEqualTo("ReservationExpired");
         assertThat((String) JsonPath.read(expired.getFirst(), "$.payload.reason")).isEqualTo("PAYMENT_TIMEOUT");
 
-        expiry.expireOverdue();
+        expireAll(expiry);
         assertThat(expiredEvents(reservation)).hasSize(1);
     }
 
@@ -125,7 +125,7 @@ class ReservationExpiryTest {
         UUID reservation = book(category, "MAT");
 
         clock.at(Instant.now().plus(Duration.ofMinutes(16)));
-        expiry().expireOverdue();
+        expireAll(expiry());
 
         assertThat(reservation(reservation).status()).isEqualTo(ReservationStatus.EXPIRED);
         assertThat(reserved(category)).containsExactly(0, 0, 0, 0);
@@ -136,7 +136,7 @@ class ReservationExpiryTest {
     void aPaymentCompletedAfterTheExpiryIsRefundedInFullOnce() throws Exception {
         UUID reservation = book(category(1), STATION);
         clock.at(Instant.now().plus(Duration.ofMinutes(16)));
-        expiry().expireOverdue();
+        expireAll(expiry());
         UUID payment = UUID.randomUUID();
 
         saga.paymentCompleted(reservation, payment);
@@ -159,10 +159,20 @@ class ReservationExpiryTest {
         saga.paymentCompleted(reservation, UUID.randomUUID());
 
         clock.at(Instant.now().plus(Duration.ofMinutes(16)));
-        expiry().expireOverdue();
+        expireAll(expiry());
 
         assertThat(reservation(reservation).status()).isEqualTo(ReservationStatus.CONFIRMED);
         assertThat(events.stream(RefundPayment.class)).isEmpty();
+    }
+
+    /**
+     * Expires until nothing is left: a run takes at most a batch, the oldest first, and other tests leave
+     * reservations waiting for their payment.
+     */
+    private static void expireAll(ReservationExpiry expiry) {
+        while (expiry.expireOverdue() > 0) {
+            // the next run takes the rest
+        }
     }
 
     private ReservationExpiry expiry() {
