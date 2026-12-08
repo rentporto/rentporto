@@ -1,0 +1,60 @@
+package pt.rentporto.booking.payment.infrastructure.persistence;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+import pt.rentporto.booking.payment.domain.model.Payment;
+import pt.rentporto.booking.payment.domain.model.PaymentType;
+import pt.rentporto.booking.payment.domain.repository.Payments;
+
+/**
+ * Payments in the {@code payment} schema. A new prepayment is inserted with {@code ON CONFLICT DO NOTHING} on the
+ * unique index of the prepayment of a reservation, so two deliveries of the same request never both store one.
+ */
+@Repository
+class JpaPayments implements Payments {
+
+    private final EntityManager entityManager;
+
+    JpaPayments(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    public boolean addPrepaymentIfAbsent(Payment payment) {
+        int inserted = entityManager.createNativeQuery("""
+                        INSERT INTO payment.payments (id, reservation_id, customer_id, type, status, amount_cents,
+                                                      payment_method_id, created_at)
+                        VALUES (:id, :reservation, :customer, :type, :status, :amount, :card, :createdAt)
+                        ON CONFLICT (reservation_id) WHERE type = 'PREPAYMENT' DO NOTHING
+                        """)
+                .setParameter("id", payment.id())
+                .setParameter("reservation", payment.reservationId())
+                .setParameter("customer", payment.customerId())
+                .setParameter("type", payment.type().name())
+                .setParameter("status", payment.status().name())
+                .setParameter("amount", payment.amountCents())
+                .setParameter("card", payment.paymentMethodId())
+                .setParameter("createdAt", payment.createdAt())
+                .executeUpdate();
+        return inserted == 1;
+    }
+
+    @Override
+    public Optional<Payment> lock(UUID id) {
+        return Optional.ofNullable(entityManager.find(Payment.class, id, LockModeType.PESSIMISTIC_WRITE));
+    }
+
+    @Override
+    public Optional<Payment> prepaymentOf(UUID reservationId) {
+        return entityManager.createQuery("""
+                        SELECT p FROM Payment p WHERE p.reservationId = :reservation AND p.type = :prepayment
+                        """, Payment.class)
+                .setParameter("reservation", reservationId)
+                .setParameter("prepayment", PaymentType.PREPAYMENT)
+                .getResultStream()
+                .findFirst();
+    }
+}

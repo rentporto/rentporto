@@ -15,6 +15,11 @@ rentporto:
     fuel-price-per-litre-cents: 215
     refuelling-fee-cents: 2500
   payment:
+    charge-reservations: true
+    provider:
+      timeout: 5s
+      threads: 10
+      queue: 20
     simulated-provider:
       slow-response: 10s
   reservation:

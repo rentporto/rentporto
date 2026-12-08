@@ -47,3 +47,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-39](0039-pick-up-and-no-show.md) | Pick-up and no-show of a reservation | Accepted |
 | [ADR-40](0040-viewing-reservations.md) | Viewing reservations, and the reservation of another customer | Accepted |
 | [ADR-41](0041-payment-provider-port.md) | The PaymentProvider port and the simulated provider | Accepted |
+| [ADR-42](0042-prepayment-charge.md) | Charging the prepayment of a reservation | Accepted |
