@@ -7,7 +7,7 @@
 
 ## Context
 
-The system must run on Kubernetes on a local machine, and anyone who clones the repository must be able to rebuild it easily. The cluster must handle 6 Spring services, the gateway, the Config Server, PostgreSQL, RabbitMQ, Prometheus, Grafana, Zipkin, Mailpit, WireMock and the Stripe CLI within a budget of about 10 GB of memory. The proposal planned Minikube, but it is not mandatory.
+The system must run on Kubernetes on a local machine, and anyone who clones the repository must be able to rebuild it easily. The cluster must handle 6 Spring services, the gateway, the Config Server, PostgreSQL, RabbitMQ, Prometheus, Grafana, Zipkin, Mailpit and WireMock within a budget of about 10 GB of memory. The proposal planned Minikube, but it is not mandatory.
 
 ## Decision
 
