@@ -783,7 +783,8 @@ components:
       properties:
         paymentMethodId:
           type: string
-          description: "test card, e.g. <code>card_ok</code>"
+          description: "test card, e.g. <code>card_ok</code>; at most 100 characters"
+          maxLength: 100
           minLength: 1
         quoteId:
           type: string
