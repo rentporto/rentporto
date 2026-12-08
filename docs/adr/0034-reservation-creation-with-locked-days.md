@@ -34,7 +34,7 @@ Creating a reservation is the first step of the saga (ADR-06): the capacity, the
 
 ### Positive
 
-- Two requests for the last vehicle are never both accepted, which a concurrent test checks.
+- Two requests for the last vehicle are never both accepted. `OverbookingTest` proves it against a real PostgreSQL (RP-35): requests released at the same instant, 20 times in a row, for the last vehicle and over overlapping periods. Without the locks, both of its tests fail; the vehicle already booked makes the days exist, so the race is decided by the locks and not by the first insert of a day.
 - The payment is requested exactly when the reservation exists: both are committed together, or neither.
 
 ### Negative
