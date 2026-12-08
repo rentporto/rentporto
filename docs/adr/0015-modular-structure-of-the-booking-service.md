@@ -73,7 +73,7 @@ The Spring Modulith version is 2.1.x, the line compatible with Spring Boot 4.1. 
 ### Positive
 
 - The business rules are tested without Spring, without a database and without the other services; in the application tests, a port is replaced by a fake implementation.
-- Replacing a technology (Feign, Stripe, the password algorithm) only touches one adapter.
+- Replacing a technology (Feign, the payment provider, the password algorithm) only touches one adapter.
 - One structure across the whole repository, checked in the CI and not only in review.
 - Splitting a module of the booking-service into its own service means replacing the `application` interface with a remote client and the internal events with messages, without rewriting the domain.
 - The event publication registry ensures that an internal event is not lost if the service goes down.

@@ -15,7 +15,7 @@ The `rentporto/rentporto` repository becomes public. This ADR supersedes only th
 
 - `main` has a ruleset that requires a pull request and a green `CI result` check before the merge.
 - The images in GHCR (`ghcr.io/rentporto/<service>`) are public. A package does not inherit the visibility of the repository, so each package is made public once, after its first publication.
-- No secret enters the repository: Stripe keys, database passwords and the like come from environment variables or Kubernetes Secrets. The history was checked before the change and contained no secrets.
+- No secret enters the repository: database passwords, signing keys and the like come from environment variables or Kubernetes Secrets. The history was checked before the change and contained no secrets.
 
 ## Alternatives considered
 

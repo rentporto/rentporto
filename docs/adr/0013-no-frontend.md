@@ -11,7 +11,7 @@ The focus of the project is the microservices architecture. The available effort
 
 ## Decision
 
-There is no frontend. Every actor uses the API through the Swagger UI aggregated in the gateway and a Bruno collection with the complete flow of each actor. Payments are confirmed on the server with Stripe test payment methods (`pm_card_visa`, `pm_card_chargeDeclined`).
+There is no frontend. Every actor uses the API through the Swagger UI aggregated in the gateway and a Bruno collection with the complete flow of each actor. Payments are made on the server with the test cards of the simulated provider (`card_ok`, `card_declined`, `card_no_extra`, `card_slow`; ADR-29).
 
 ## Alternatives considered
 
@@ -26,4 +26,4 @@ There is no frontend. Every actor uses the API through the Swagger UI aggregated
 ### Negative
 
 - No 3-D Secure flow.
-- The `paymentMethodId` in the request is a test shortcut: in production it would come from Stripe.js in the browser, and the card details would never pass through our API.
+- The `paymentMethodId` in the request is a test shortcut: in production it would come from the script of the payment provider in the browser, and the card details would never pass through our API.
