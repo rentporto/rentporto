@@ -26,7 +26,8 @@ import pt.rentporto.web.testing.TestJwtDecoder;
         "spring.jpa.open-in-view=false",
         "spring.flyway.locations=classpath:db/messaging,classpath:db/shared",
         "spring.modulith.events.republish-outstanding-events-on-restart=true",
-        "management.tracing.export.zipkin.enabled=false"})
+        "management.tracing.export.zipkin.enabled=false",
+        "rentporto.payment.charge-reservations=false"})
 @AutoConfigureMockMvc
 @Import({TestJwtDecoder.class, MessagingContainers.class, MessagingRecords.class})
 @EnableWireMock(@ConfigureWireMock(name = "customer-service", baseUrlProperties = "rentporto.services.customer"))
