@@ -105,6 +105,11 @@ class Resilience4jProviderCalls implements ProviderCalls, DisposableBean {
     }
 
     @Override
+    public Duration timeout() {
+        return timeout;
+    }
+
+    @Override
     public void destroy() {
         bulkhead.shutdownNow();
     }

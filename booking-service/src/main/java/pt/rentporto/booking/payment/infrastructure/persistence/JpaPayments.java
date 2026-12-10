@@ -97,4 +97,43 @@ class JpaPayments implements Payments {
                 .getResultStream()
                 .findFirst();
     }
+
+    @Override
+    public boolean addDepositIfAbsent(Payment deposit) {
+        int inserted = entityManager.createNativeQuery("""
+                        INSERT INTO payment.payments (id, reservation_id, customer_id, type, status, amount_cents,
+                                                      payment_method_id, created_at, rental_id, idempotency_key,
+                                                      attempted_at)
+                        VALUES (:id, :reservation, :customer, :type, :status, :amount, :card, :createdAt,
+                                :rental, :key, :attemptedAt)
+                        ON CONFLICT (reservation_id, idempotency_key) WHERE type = 'DEPOSIT' DO NOTHING
+                        """)
+                .setParameter("id", deposit.id())
+                .setParameter("reservation", deposit.reservationId())
+                .setParameter("customer", deposit.customerId())
+                .setParameter("type", deposit.type().name())
+                .setParameter("status", deposit.status().name())
+                .setParameter("amount", deposit.amountCents())
+                .setParameter("card", deposit.paymentMethodId())
+                .setParameter("createdAt", deposit.createdAt())
+                .setParameter("rental", deposit.rentalId())
+                .setParameter("key", deposit.idempotencyKey())
+                .setParameter("attemptedAt", deposit.attemptedAt())
+                .executeUpdate();
+        return inserted == 1;
+    }
+
+    @Override
+    public Optional<Payment> lockDeposit(UUID reservationId, String idempotencyKey) {
+        return entityManager.createQuery("""
+                        SELECT p FROM Payment p
+                        WHERE p.reservationId = :reservation AND p.idempotencyKey = :key AND p.type = :deposit
+                        """, Payment.class)
+                .setParameter("reservation", reservationId)
+                .setParameter("key", idempotencyKey)
+                .setParameter("deposit", PaymentType.DEPOSIT)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultStream()
+                .findFirst();
+    }
 }

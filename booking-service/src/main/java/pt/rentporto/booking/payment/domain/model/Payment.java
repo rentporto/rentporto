@@ -6,15 +6,17 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A payment of a reservation with the payment provider (ADR-29, ADR-42, ADR-43): its prepayment, or the refund of
- * it. It is recorded as {@code PENDING} before the provider is called, and ends {@code SUCCEEDED} or {@code FAILED}
- * once, with the answer; a refund the provider did not answer can be sent again.
+ * A payment of a reservation with the payment provider (ADR-29, ADR-42, ADR-43, ADR-44): its prepayment, the refund
+ * of it, or the security deposit held at pick-up. It is recorded as {@code PENDING} before the provider is called,
+ * and ends {@code SUCCEEDED} or {@code FAILED} once, with the answer; a refund the provider did not answer, and a
+ * deposit the agent asks for again, can be sent again.
  */
 @Entity
 @Table(name = "payments", schema = "payment")
@@ -64,6 +66,15 @@ public class Payment {
 
     @Column(name = "refund_reason", updatable = false)
     private String refundReason;
+
+    @Column(name = "rental_id", updatable = false)
+    private UUID rentalId;
+
+    @Column(name = "idempotency_key", updatable = false)
+    private String idempotencyKey;
+
+    @Column(name = "attempted_at")
+    private Instant attemptedAt;
 
     protected Payment() {
     }
@@ -128,6 +139,65 @@ public class Payment {
         refund.refundReason = Objects.requireNonNull(reason, "reason");
         refund.createdAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
         return refund;
+    }
+
+    /**
+     * The security deposit of a rental, about to be held on the card of the prepayment of its reservation.
+     *
+     * @param id             deposit identifier
+     * @param prepayment     prepayment of the reservation; it must have succeeded
+     * @param rentalId       rental whose vehicle is picked up
+     * @param amountCents    amount held, in cents
+     * @param idempotencyKey key that makes a repeated request get this deposit; {@code null} for none
+     * @param now            current instant
+     * @return the deposit, {@code PENDING}
+     * @throws IllegalArgumentException if the prepayment did not succeed or the amount is not positive
+     */
+    public static Payment deposit(
+            UUID id, Payment prepayment, UUID rentalId, long amountCents, String idempotencyKey, Instant now) {
+        if (prepayment.type != PaymentType.PREPAYMENT || prepayment.status != PaymentStatus.SUCCEEDED) {
+            throw new IllegalArgumentException(
+                    "a deposit needs a prepayment that succeeded, not " + prepayment.id);
+        }
+        if (amountCents <= 0) {
+            throw new IllegalArgumentException("a deposit must be positive, was " + amountCents);
+        }
+        Payment deposit = new Payment();
+        deposit.id = Objects.requireNonNull(id, "id");
+        deposit.reservationId = prepayment.reservationId;
+        deposit.customerId = prepayment.customerId;
+        deposit.type = PaymentType.DEPOSIT;
+        deposit.status = PaymentStatus.PENDING;
+        deposit.amountCents = amountCents;
+        deposit.paymentMethodId = prepayment.paymentMethodId;
+        deposit.rentalId = Objects.requireNonNull(rentalId, "rentalId");
+        deposit.idempotencyKey = idempotencyKey;
+        deposit.createdAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        deposit.attemptedAt = deposit.createdAt;
+        return deposit;
+    }
+
+    /**
+     * Sends a deposit to the provider again, when the agent asks again: after it was declined or got no answer, or
+     * when it is still pending long after its call must have ended, because the service stopped during the call.
+     *
+     * @param now          current instant
+     * @param abandonedAfter how long a call may take; a deposit pending for longer was abandoned
+     * @return {@code true} if it is pending again; {@code false} if it is held, or still waiting for the provider
+     */
+    public boolean retryDeposit(Instant now, Duration abandonedAfter) {
+        if (type != PaymentType.DEPOSIT) {
+            return false;
+        }
+        boolean abandoned = status == PaymentStatus.PENDING && attemptedAt.plus(abandonedAfter).isBefore(now);
+        if (status != PaymentStatus.FAILED && !abandoned) {
+            return false;
+        }
+        status = PaymentStatus.PENDING;
+        failureReason = null;
+        completedAt = null;
+        attemptedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        return true;
     }
 
     /**
@@ -230,5 +300,17 @@ public class Payment {
 
     public String refundReason() {
         return refundReason;
+    }
+
+    public UUID rentalId() {
+        return rentalId;
+    }
+
+    public String idempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public Instant attemptedAt() {
+        return attemptedAt;
     }
 }

@@ -56,4 +56,22 @@ public interface Payments {
      * @return its refund, if it was requested
      */
     Optional<Payment> lockRefundOf(UUID prepaymentId);
+
+    /**
+     * Stores a new deposit, unless its reservation already has one with the same idempotency key, also when two
+     * requests try at the same time. A deposit without a key is always stored.
+     *
+     * @param deposit the deposit, {@code PENDING}
+     * @return {@code true} if it was stored; {@code false} if the key was already used
+     */
+    boolean addDepositIfAbsent(Payment deposit);
+
+    /**
+     * The deposit of a reservation with an idempotency key, locked until the end of the transaction.
+     *
+     * @param reservationId  reservation
+     * @param idempotencyKey key of the request
+     * @return the deposit, if one was requested with that key
+     */
+    Optional<Payment> lockDeposit(UUID reservationId, String idempotencyKey);
 }
