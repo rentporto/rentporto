@@ -173,4 +173,13 @@ class JpaPayments implements Payments {
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultList();
     }
+
+    @Override
+    public List<Payment> ofReservation(UUID reservationId) {
+        return entityManager.createQuery("""
+                        SELECT p FROM Payment p WHERE p.reservationId = :reservation ORDER BY p.createdAt, p.id
+                        """, Payment.class)
+                .setParameter("reservation", reservationId)
+                .getResultList();
+    }
 }
