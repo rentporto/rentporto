@@ -1,5 +1,6 @@
 package pt.rentporto.booking.payment.application.port;
 
+import java.time.Duration;
 import java.util.function.Supplier;
 import pt.rentporto.booking.payment.application.exception.PaymentProviderUnavailableException;
 
@@ -20,4 +21,11 @@ public interface ProviderCalls {
      *                                             circuit breaker is open
      */
     <T> T call(String operation, Supplier<T> call);
+
+    /**
+     * How long a call may take before it is abandoned.
+     *
+     * @return the timeout of the calls
+     */
+    Duration timeout();
 }

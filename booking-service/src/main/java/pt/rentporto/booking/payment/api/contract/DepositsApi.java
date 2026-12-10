@@ -18,9 +18,11 @@ public interface DepositsApi {
 
     /**
      * Holds the security deposit on the card of the reservation at pick-up, without charging it; called by the
-     * rental-service while the customer waits at the desk.
+     * rental-service while the customer waits at the desk. Business errors: {@code DEPOSIT_DECLINED},
+     * {@code DEPOSIT_AMOUNT_INVALID}, {@code RESERVATION_NOT_PAID}, {@code PROVIDER_UNAVAILABLE} (try again). Roles:
+     * AGENT.
      *
-     * @param idempotencyKey optional key that makes a repeated request return the same deposit
+     * @param idempotencyKey optional key that makes a repeated request for the reservation return the same deposit
      * @param request        rental, reservation and amount
      * @return the deposit held
      */
