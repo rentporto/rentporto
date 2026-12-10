@@ -1,0 +1,34 @@
+info:
+  name: 05 Pricing manager sets the daily rate of the category
+  type: http
+  seq: 5
+  tags:
+    - pricing-manager
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/rate-cards/ECMR"
+  body:
+    type: json
+    data: |-
+      {
+        "categoryCode": "ECMR",
+        "dailyRate": { "amountCents": 3900, "currency": "EUR" }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the rate card is stored", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.dailyRate.amountCents).to.equal(3900);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

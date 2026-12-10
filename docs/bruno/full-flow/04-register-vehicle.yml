@@ -1,0 +1,46 @@
+info:
+  name: 04 Fleet manager registers a vehicle at Porto airport
+  type: http
+  seq: 4
+  tags:
+    - fleet-manager
+
+http:
+  method: POST
+  url: "{{baseUrl}}/vehicles"
+  headers:
+    - name: Idempotency-Key
+      value: "{{flowPlate}}"
+  body:
+    type: json
+    data: |-
+      {
+        "licensePlate": "{{flowPlate}}",
+        "categoryCode": "ECMR",
+        "station": "OPO",
+        "odometerKm": 15000
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A new vehicle on each run, so the category always has one free, whatever the runs before booked.
+        const letter = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
+        const digits = String(Math.floor(Math.random() * 100)).padStart(2, "0");
+        bru.setVar("flowPlate", letter() + letter() + "-" + digits + "-" + letter() + letter());
+    - type: tests
+      code: |-
+        test("the vehicle is available at Porto airport", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.station).to.equal("OPO");
+          expect(res.body.status).to.equal("AVAILABLE");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

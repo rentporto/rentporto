@@ -1,0 +1,45 @@
+info:
+  name: 09 Customer asks for a quote
+  type: http
+  seq: 9
+  tags:
+    - customer
+
+http:
+  method: POST
+  url: "{{baseUrl}}/quotes"
+  headers:
+    - name: Idempotency-Key
+      value: "quote-{{flowCustomerEmail}}"
+  body:
+    type: json
+    data: |-
+      {
+        "categoryCode": "ECMR",
+        "pickupStation": "OPO",
+        "returnStation": "OPO",
+        "rentalPeriod": { "pickupAt": "{{flowPickupAt}}", "returnAt": "{{flowReturnAt}}" },
+        "driverBirthDate": "1988-03-14",
+        "extras": [{ "code": "GPS", "quantity": 1 }],
+        "coverage": "MEDIUM"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("flowQuoteId", res.body.quoteId);
+    - type: tests
+      code: |-
+        test("the quote has its lines, the VAT and the total", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.quoteId).to.be.a("string");
+          expect(res.body.total.amountCents).to.be.above(0);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

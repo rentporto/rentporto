@@ -1,0 +1,50 @@
+info:
+  name: 06 Customer registers
+  type: http
+  seq: 6
+  tags:
+    - customer
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/register"
+  headers:
+    - name: Idempotency-Key
+      value: "{{flowCustomerEmail}}"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{flowCustomerEmail}}",
+        "password": "{{actorPassword}}"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A new customer on each run, with a new email, a valid tax number (NIF) and a driving licence of their own.
+        const run = Date.now();
+        bru.setVar("flowCustomerEmail", "cliente." + run + "@rentporto.pt");
+        bru.setVar("flowCustomerToken", "");
+        const digits = "2" + String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
+        const sum = digits.split("").reduce((total, digit, i) => total + Number(digit) * (9 - i), 0);
+        const check = sum % 11 < 2 ? 0 : 11 - (sum % 11);
+        bru.setVar("flowTaxNumber", digits + check);
+        bru.setVar("flowLicenseNumber", "P-" + String(run).slice(-7) + " 8");
+    - type: after-response
+      code: bru.setVar("flowCustomerId", res.body.userId);
+    - type: tests
+      code: |-
+        test("the account is created", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.userId).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

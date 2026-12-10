@@ -1,0 +1,37 @@
+info:
+  name: 03 Administrator creates the agent
+  type: http
+  seq: 3
+  tags:
+    - administrator
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/users"
+  headers:
+    - name: Idempotency-Key
+      value: bruno-agente
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{agentEmail}}",
+        "password": "{{actorPassword}}",
+        "roles": ["AGENT"]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the account exists", function () {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

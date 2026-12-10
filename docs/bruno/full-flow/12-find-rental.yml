@@ -1,0 +1,46 @@
+info:
+  name: 12 Agent finds the rental agreement of the reservation
+  type: http
+  seq: 12
+  tags:
+    - agent
+
+http:
+  method: GET
+  url: "{{baseUrl}}/rentals?station=OPO&status=AWAITING_PICKUP"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // The agreement is created when the rental-service receives ReservationConfirmed; this waits for it.
+        const url = bru.interpolate(req.getUrl());
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const response = await bru.sendRequest({
+            method: "GET", url, headers: { Authorization: "Bearer " + bru.getVar("flowToken") }
+          });
+          if (response.data.some(rental => rental.reservationId === bru.getVar("flowReservationId"))) {
+            break;
+          }
+          await bru.sleep(1000);
+        }
+    - type: after-response
+      code: |-
+        const rental = res.body.find(rental => rental.reservationId === bru.getVar("flowReservationId"));
+        bru.setVar("flowRentalId", rental && rental.rentalId);
+    - type: tests
+      code: |-
+        test("the agreement of the reservation waits at Porto airport", function () {
+          expect(res.status).to.equal(200);
+          const rental = res.body.find(rental => rental.reservationId === bru.getVar("flowReservationId"));
+          expect(rental).to.be.an("object");
+          expect(rental.pickupStation).to.equal("OPO");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,45 @@
+info:
+  name: 16 Agent follows the rental until the deposit is settled
+  type: http
+  seq: 16
+  tags:
+    - agent
+
+http:
+  method: GET
+  url: "{{flowRentalLocation}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Follows a 202: reads the Location until the status leaves the one given, for up to a minute.
+        const location = bru.getVar("flowRentalLocation");
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const response = await bru.sendRequest({
+            method: "GET", url: location, headers: { Authorization: "Bearer " + bru.getVar("flowToken") }
+          });
+          if (response.data.status !== "RETURNED") {
+            break;
+          }
+          await bru.sleep(1000);
+        }
+    - type: tests
+      code: |-
+        test("the deposit captured the extra charges and the rest was released", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.status).to.equal("CLOSED");
+          const charges = res.body.extraCharges.reduce((total, charge) => total + charge.amount.amountCents, 0);
+          expect(res.body.settlement.captured.amountCents).to.equal(charges);
+          expect(res.body.settlement.captured.amountCents + res.body.settlement.released.amountCents)
+              .to.equal(res.body.terms.deposit.amountCents);
+          expect(res.body.settlement.outstanding.amountCents).to.equal(0);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

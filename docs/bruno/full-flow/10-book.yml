@@ -1,0 +1,42 @@
+info:
+  name: 10 Customer books the quote and pays with card_ok
+  type: http
+  seq: 10
+  tags:
+    - customer
+
+http:
+  method: POST
+  url: "{{baseUrl}}/reservations"
+  headers:
+    - name: Idempotency-Key
+      value: "reservation-{{flowCustomerEmail}}"
+  body:
+    type: json
+    data: |-
+      {
+        "quoteId": "{{flowQuoteId}}",
+        "paymentMethodId": "card_ok"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("flowReservationId", res.body.reservationId);
+        bru.setVar("flowReservationLocation", res.headers["location"]);
+    - type: tests
+      code: |-
+        test("the reservation waits for the payment, with a Location to follow", function () {
+          expect(res.status).to.equal(202);
+          expect(res.body.status).to.equal("PENDING_PAYMENT");
+          expect(res.headers["location"]).to.include("/reservations/" + res.body.reservationId);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

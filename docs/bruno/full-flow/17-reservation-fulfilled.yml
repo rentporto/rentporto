@@ -1,0 +1,27 @@
+info:
+  name: 17 Customer sees the reservation fulfilled
+  type: http
+  seq: 17
+  tags:
+    - customer
+
+http:
+  method: GET
+  url: "{{baseUrl}}/reservations/{{flowReservationId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the reservation was fulfilled by the rental", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.status).to.equal("FULFILLED");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

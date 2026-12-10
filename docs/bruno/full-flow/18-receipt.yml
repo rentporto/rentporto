@@ -1,0 +1,30 @@
+info:
+  name: 18 Customer reads the receipt
+  type: http
+  seq: 18
+  tags:
+    - customer
+
+http:
+  method: GET
+  url: "{{baseUrl}}/receipts/{{flowReservationId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the receipt itemises the prepayment and the charges captured from the deposit", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.lines.map(line => line.type)).to.deep.equal(["PREPAYMENT", "CAPTURE"]);
+          const total = res.body.lines.reduce((sum, line) => sum + line.amount.amountCents, 0);
+          expect(res.body.total.amountCents).to.equal(total);
+          expect(res.body.vat.amountCents).to.be.above(0);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
