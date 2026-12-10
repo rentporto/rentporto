@@ -12,12 +12,16 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A payment of a reservation with the payment provider (ADR-29, ADR-42). It is recorded as {@code PENDING} before the
- * provider is called, and ends {@code SUCCEEDED} or {@code FAILED} once, with the answer.
+ * A payment of a reservation with the payment provider (ADR-29, ADR-42, ADR-43): its prepayment, or the refund of
+ * it. It is recorded as {@code PENDING} before the provider is called, and ends {@code SUCCEEDED} or {@code FAILED}
+ * once, with the answer; a refund the provider did not answer can be sent again.
  */
 @Entity
 @Table(name = "payments", schema = "payment")
 public class Payment {
+
+    /** Reason of a payment the provider did not answer. */
+    public static final String PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE";
 
     @Id
     @Column(name = "id")
@@ -55,6 +59,12 @@ public class Payment {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "refund_of", updatable = false)
+    private UUID refundOf;
+
+    @Column(name = "refund_reason", updatable = false)
+    private String refundReason;
+
     protected Payment() {
     }
 
@@ -84,6 +94,56 @@ public class Payment {
         payment.paymentMethodId = Objects.requireNonNull(paymentMethodId, "paymentMethodId");
         payment.createdAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
         return payment;
+    }
+
+    /**
+     * The refund of a prepayment, about to be sent to the provider, to the card that paid it.
+     *
+     * @param id          refund identifier
+     * @param prepayment  prepayment given back; it must have succeeded
+     * @param amountCents amount refunded, in cents, at most the prepayment
+     * @param reason      why, e.g. {@code RESERVATION_CANCELLED}
+     * @param now         current instant
+     * @return the refund, {@code PENDING}
+     * @throws IllegalArgumentException if the prepayment did not succeed or the amount is not within it
+     */
+    public static Payment refund(UUID id, Payment prepayment, long amountCents, String reason, Instant now) {
+        if (prepayment.type != PaymentType.PREPAYMENT || prepayment.status != PaymentStatus.SUCCEEDED) {
+            throw new IllegalArgumentException(
+                    "only a prepayment that succeeded can be refunded, not " + prepayment.id);
+        }
+        if (amountCents <= 0 || amountCents > prepayment.amountCents) {
+            throw new IllegalArgumentException("a refund must be within the " + prepayment.amountCents
+                    + " cents of the prepayment, was " + amountCents);
+        }
+        Payment refund = new Payment();
+        refund.id = Objects.requireNonNull(id, "id");
+        refund.reservationId = prepayment.reservationId;
+        refund.customerId = prepayment.customerId;
+        refund.type = PaymentType.REFUND;
+        refund.status = PaymentStatus.PENDING;
+        refund.amountCents = amountCents;
+        refund.paymentMethodId = prepayment.paymentMethodId;
+        refund.refundOf = prepayment.id;
+        refund.refundReason = Objects.requireNonNull(reason, "reason");
+        refund.createdAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        return refund;
+    }
+
+    /**
+     * Sends a refund to the provider again, after the provider did not answer the last time.
+     *
+     * @return {@code true} if it is pending again; {@code false} if it is not a refund left unanswered
+     */
+    public boolean retry() {
+        if (type != PaymentType.REFUND || status != PaymentStatus.FAILED
+                || !PROVIDER_UNAVAILABLE.equals(failureReason)) {
+            return false;
+        }
+        status = PaymentStatus.PENDING;
+        failureReason = null;
+        completedAt = null;
+        return true;
     }
 
     /**
@@ -162,5 +222,13 @@ public class Payment {
 
     public Instant completedAt() {
         return completedAt;
+    }
+
+    public UUID refundOf() {
+        return refundOf;
+    }
+
+    public String refundReason() {
+        return refundReason;
     }
 }

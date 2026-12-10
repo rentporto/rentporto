@@ -32,4 +32,28 @@ public interface Payments {
      * @return its prepayment, if it was requested
      */
     Optional<Payment> prepaymentOf(UUID reservationId);
+
+    /**
+     * Stores a new refund, unless its prepayment already has one, also when two requests try at the same time.
+     *
+     * @param refund the refund, {@code PENDING}
+     * @return {@code true} if it was stored; {@code false} if the prepayment already had a refund
+     */
+    boolean addRefundIfAbsent(Payment refund);
+
+    /**
+     * Reads a payment.
+     *
+     * @param id payment identifier
+     * @return the payment, if it exists
+     */
+    Optional<Payment> withId(UUID id);
+
+    /**
+     * The refund of a prepayment, locked until the end of the transaction.
+     *
+     * @param prepaymentId prepayment
+     * @return its refund, if it was requested
+     */
+    Optional<Payment> lockRefundOf(UUID prepaymentId);
 }

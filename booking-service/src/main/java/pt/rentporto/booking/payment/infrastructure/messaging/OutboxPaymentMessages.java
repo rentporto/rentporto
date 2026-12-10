@@ -6,7 +6,9 @@ import org.springframework.stereotype.Component;
 import pt.rentporto.booking.payment.application.port.PaymentMessages;
 import pt.rentporto.booking.payment.domain.model.Payment;
 import pt.rentporto.events.EventEnvelope;
+import pt.rentporto.events.Money;
 import pt.rentporto.events.payment.PaymentFailed;
+import pt.rentporto.events.payment.PaymentRefunded;
 import pt.rentporto.events.topology.RoutingKeys;
 import pt.rentporto.messaging.outbox.OutboxWriter;
 
@@ -30,5 +32,13 @@ class OutboxPaymentMessages implements PaymentMessages {
                 payment.id(), payment.reservationId(), payment.customerId(), payment.failureReason());
         outbox.publish(RoutingKeys.PAYMENT_FAILED, new EventEnvelope<>(UUID.randomUUID(),
                 PaymentFailed.class.getSimpleName(), 1, clock.instant(), payment.reservationId().toString(), event));
+    }
+
+    @Override
+    public void refunded(Payment refund) {
+        PaymentRefunded event = new PaymentRefunded(
+                refund.refundOf(), refund.reservationId(), refund.customerId(), Money.ofCents(refund.amountCents()));
+        outbox.publish(RoutingKeys.PAYMENT_REFUNDED, new EventEnvelope<>(UUID.randomUUID(),
+                PaymentRefunded.class.getSimpleName(), 1, clock.instant(), refund.reservationId().toString(), event));
     }
 }
