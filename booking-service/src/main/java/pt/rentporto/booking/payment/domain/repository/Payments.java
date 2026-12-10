@@ -92,4 +92,12 @@ public interface Payments {
      * @return those requested, the capture first
      */
     List<Payment> lockSettlementsOf(UUID depositId);
+
+    /**
+     * The payments of a reservation, of every type and state, the oldest first.
+     *
+     * @param reservationId reservation
+     * @return its payments
+     */
+    List<Payment> ofReservation(UUID reservationId);
 }

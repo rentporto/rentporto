@@ -13,9 +13,11 @@ import pt.rentporto.booking.payment.api.response.ReceiptResponse;
 public interface ReceiptsApi {
 
     /**
-     * Reads a receipt. Roles: CUSTOMER (owner).
+     * Reads the receipt of a reservation: the prepayment, the charges at the return and the refunds, itemised. Its
+     * identifier is the reservation. Business errors: {@code RECEIPT_NOT_FOUND}, {@code RESERVATION_NOT_OWNED}. Roles:
+     * CUSTOMER (owner).
      *
-     * @param id receipt identifier
+     * @param id receipt identifier, the reservation
      * @return the receipt
      */
     @GetMapping("/receipts/{id}")

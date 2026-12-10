@@ -51,3 +51,4 @@ To record a new decision, copy `0000-template.md` to the next number and open a 
 | [ADR-43](0043-prepayment-refunds.md) | Refunding the prepayment of a reservation | Accepted |
 | [ADR-44](0044-deposit-hold.md) | Holding the security deposit at pick-up | Accepted |
 | [ADR-45](0045-deposit-settlement.md) | Settling the deposit at the return | Accepted |
+| [ADR-46](0046-receipts-and-payment-lookup.md) | Receipts and the lookup of payments | Accepted |
