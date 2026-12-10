@@ -1,0 +1,40 @@
+info:
+  name: 11 Customer follows the reservation until it is paid
+  type: http
+  seq: 11
+  tags:
+    - customer
+
+http:
+  method: GET
+  url: "{{flowReservationLocation}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Follows a 202: reads the Location until the status leaves the one given, for up to a minute.
+        const location = bru.getVar("flowReservationLocation");
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const response = await bru.sendRequest({
+            method: "GET", url: location, headers: { Authorization: "Bearer " + bru.getVar("flowToken") }
+          });
+          if (response.data.status !== "PENDING_PAYMENT") {
+            break;
+          }
+          await bru.sleep(1000);
+        }
+    - type: tests
+      code: |-
+        test("the payment confirmed the reservation", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.status).to.equal("CONFIRMED");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

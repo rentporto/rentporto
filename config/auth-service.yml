@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://${rentporto.postgres.host}:5432/auth
+    url: jdbc:postgresql://${rentporto.postgres.host}:${rentporto.postgres.port}/auth
     username: auth
     password: ${AUTH_DB_PASSWORD:auth}
   flyway:

@@ -1,0 +1,36 @@
+info:
+  name: Full flow
+  type: folder
+  seq: 6
+
+request:
+  auth:
+    type: bearer
+    token: "{{flowToken}}"
+  scripts:
+    - type: before-request
+      code: |-
+        // Each request of the flow is tagged with its actor. This logs the actor in when it has no token yet or the
+        // token expires within a minute, and sends the request with that token. The staff share their tokens with the
+        // folders of the actors; the customer of the flow is new on each run.
+        const actors = {
+          "administrator": { token: "adminToken", email: "{{adminEmail}}", password: "{{adminPassword}}" },
+          "fleet-manager": { token: "fleetManagerToken", email: "{{fleetManagerEmail}}", password: "{{actorPassword}}" },
+          "pricing-manager": { token: "pricingManagerToken", email: "{{pricingManagerEmail}}", password: "{{actorPassword}}" },
+          "agent": { token: "agentToken", email: "{{agentEmail}}", password: "{{actorPassword}}" },
+          "customer": { token: "flowCustomerToken", email: "{{flowCustomerEmail}}", password: "{{actorPassword}}" }
+        };
+        const actor = actors[req.getTags().find(tag => actors[tag])];
+        if (actor && req.getAuthMode() === "bearer") {
+          if (!bru.getVar(actor.token) || Date.now() > bru.getVar(actor.token + "ExpiresAt") - 60000) {
+            const response = await bru.sendRequest({
+              method: "POST",
+              url: bru.interpolate("{{baseUrl}}/auth/login"),
+              headers: { "Content-Type": "application/json" },
+              data: { email: bru.interpolate(actor.email), password: bru.interpolate(actor.password) }
+            });
+            bru.setVar(actor.token, response.data.accessToken);
+            bru.setVar(actor.token + "ExpiresAt", Date.now() + response.data.expiresIn * 1000);
+          }
+          bru.setVar("flowToken", bru.getVar(actor.token));
+        }

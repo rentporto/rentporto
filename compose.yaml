@@ -12,7 +12,7 @@ services:
       RENTAL_DB_PASSWORD: ${RENTAL_DB_PASSWORD:-rental}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification}
     ports:
-      - "5432:5432"
+      - "${RENTPORTO_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
@@ -26,8 +26,8 @@ services:
     image: rabbitmq:4.1-management-alpine
     hostname: rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "${RENTPORTO_RABBITMQ_PORT:-5672}:5672"
+      - "${RENTPORTO_RABBITMQ_CONSOLE_PORT:-15672}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions/10-topology.json:ro

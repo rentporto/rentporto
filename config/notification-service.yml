@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://${rentporto.postgres.host}:5432/notification
+    url: jdbc:postgresql://${rentporto.postgres.host}:${rentporto.postgres.port}/notification
     username: notification
     password: ${NOTIFICATION_DB_PASSWORD:notification}
   mail:

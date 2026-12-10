@@ -1,0 +1,43 @@
+info:
+  name: 07 Customer saves the profile and the driving licence
+  type: http
+  seq: 7
+  tags:
+    - customer
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/customers/me"
+  body:
+    type: json
+    data: |-
+      {
+        "fullName": "Rita Moreira",
+        "taxNumber": "{{flowTaxNumber}}",
+        "birthDate": "1988-03-14",
+        "phone": "+351913456789",
+        "driverLicense": {
+          "number": "{{flowLicenseNumber}}",
+          "category": "B",
+          "issuingCountry": "PT",
+          "issueDate": "2008-07-01",
+          "expiryDate": "2038-07-01"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the profile is stored", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.email).to.equal(bru.getVar("flowCustomerEmail"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

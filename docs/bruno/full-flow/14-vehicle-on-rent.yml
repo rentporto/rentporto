@@ -1,0 +1,32 @@
+info:
+  name: 14 Fleet manager reads the odometer of the vehicle handed over
+  type: http
+  seq: 14
+  tags:
+    - fleet-manager
+
+http:
+  method: GET
+  url: "{{baseUrl}}/vehicles"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const vehicle = res.body.find(vehicle => vehicle.licensePlate === bru.getVar("flowAssignedPlate"));
+        bru.setVar("flowReturnOdometerKm", vehicle.odometerKm + 420);
+    - type: tests
+      code: |-
+        test("the vehicle handed over is rented", function () {
+          expect(res.status).to.equal(200);
+          const vehicle = res.body.find(vehicle => vehicle.licensePlate === bru.getVar("flowAssignedPlate"));
+          expect(vehicle.status).to.equal("RENTED");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,49 @@
+info:
+  name: 08 Customer checks the availability
+  type: http
+  seq: 8
+  tags:
+    - customer
+
+http:
+  method: GET
+  url: "{{baseUrl}}/availability?pickupStation=OPO&returnStation=OPO&from={{flowPickupAt}}&to={{flowReturnAt}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Tomorrow at 09:00 for three days. The vehicle registered above reaches the reservations through RabbitMQ, so
+        // this waits until the category has one free.
+        const pickup = new Date();
+        pickup.setUTCDate(pickup.getUTCDate() + 1);
+        pickup.setUTCHours(9, 0, 0, 0);
+        const back = new Date(pickup.getTime() + 3 * 24 * 3600 * 1000);
+        bru.setVar("flowPickupAt", pickup.toISOString().replace(".000", ""));
+        bru.setVar("flowReturnAt", back.toISOString().replace(".000", ""));
+        const url = bru.interpolate(req.getUrl().replace("{{flowPickupAt}}", bru.getVar("flowPickupAt"))
+            .replace("{{flowReturnAt}}", bru.getVar("flowReturnAt")));
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const response = await bru.sendRequest({
+            method: "GET", url, headers: { Authorization: "Bearer " + bru.getVar("flowToken") }
+          });
+          if (response.data.some(category => category.categoryCode === "ECMR" && category.available > 0)) {
+            break;
+          }
+          await bru.sleep(1000);
+        }
+    - type: tests
+      code: |-
+        test("the category has a vehicle free", function () {
+          expect(res.status).to.equal(200);
+          const category = res.body.find(category => category.categoryCode === "ECMR");
+          expect(category.available).to.be.above(0);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

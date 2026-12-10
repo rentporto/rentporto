@@ -1,9 +1,14 @@
 server:
   forward-headers-strategy: framework
 
+rentporto:
+  postgres:
+    # The local environment may publish PostgreSQL on another port of the host (ADR-47).
+    port: ${RENTPORTO_POSTGRES_PORT:5432}
+
 spring:
   rabbitmq:
-    port: 5672
+    port: ${RENTPORTO_RABBITMQ_PORT:5672}
     username: rentporto
     password: ${RABBITMQ_PASSWORD:rentporto}
   flyway:

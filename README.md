@@ -248,6 +248,10 @@ Always use the Maven wrapper (`./mvnw`).
   - extra arguments go to the service, e.g. `./dev.sh fleet-service --logging.level.pt.rentporto=debug`.
 - **Passwords:** the infrastructure passwords default to the values in [`.env.example`](.env.example). To change
   them, copy it to `.env`.
+- **Ports in use:** when another program on the machine already uses the port of PostgreSQL, RabbitMQ or the gateway,
+  set `RENTPORTO_POSTGRES_PORT`, `RENTPORTO_RABBITMQ_PORT`, `RENTPORTO_RABBITMQ_CONSOLE_PORT` or
+  `RENTPORTO_GATEWAY_PORT` in the `.env` or in the shell, e.g. `RENTPORTO_GATEWAY_PORT=18080 ./dev.sh`; the API is
+  then on that port ([ADR-47](docs/adr/0047-configurable-local-ports.md)).
 
 Without the script, start the infrastructure, build once and start the Config Server before the other services, each
 in its own terminal:
@@ -277,11 +281,13 @@ docker compose up -d --wait
 | Grafana dashboard | http://localhost:3000/d/rentporto |
 | Zipkin | http://localhost:9411 |
 
-**Try the API** with the [Bruno collection](docs/bruno/README.md). It has one folder per role and logs in by itself:
+**Try the API** with the [Bruno collection](docs/bruno/README.md). It has one folder per role, logs in by itself,
+and its `full-flow` folder runs a rental from the registration of the customer to the receipt:
 
 ```bash
 cd docs/bruno
 npx @usebruno/cli@4.3.0 run --env compose
+npx @usebruno/cli@4.3.0 run full-flow --env compose --env-var baseUrl=http://localhost:18080/api/v1   # another port
 ```
 
 **Payments** are simulated: the test card of the reservation decides the answer (`card_ok`, `card_declined`,

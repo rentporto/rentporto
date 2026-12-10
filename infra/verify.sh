@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+console="http://localhost:${RENTPORTO_RABBITMQ_CONSOLE_PORT:-15672}"
+
 services=(auth customer fleet booking rental notification)
 
 for service in "${services[@]}"; do
@@ -18,14 +20,14 @@ for service in "${services[@]}"; do
 done
 echo "PostgreSQL: ${#services[@]} databases, each user only connects to its own"
 
-curl -fsS -u rentporto:rentporto http://localhost:15672/api/overview >/dev/null \
+curl -fsS -u rentporto:rentporto $console/api/overview >/dev/null \
     || { echo "FAIL: cannot log in to RabbitMQ as rentporto"; exit 1; }
 
 expected_queues=$(python3 -c "import json; print(len(json.load(open('infra/rabbitmq/definitions.json'))['queues']))")
 expected_bindings=$(python3 -c "import json; print(len(json.load(open('infra/rabbitmq/definitions.json'))['bindings']))")
-queues=$(curl -fsS -u rentporto:rentporto http://localhost:15672/api/queues/%2F \
+queues=$(curl -fsS -u rentporto:rentporto $console/api/queues/%2F \
     | python3 -c "import json, sys; print(len(json.load(sys.stdin)))")
-bindings=$(curl -fsS -u rentporto:rentporto http://localhost:15672/api/exchanges/%2F/rentporto.events/bindings/source \
+bindings=$(curl -fsS -u rentporto:rentporto $console/api/exchanges/%2F/rentporto.events/bindings/source \
     | python3 -c "import json, sys; print(len(json.load(sys.stdin)))")
 [[ "$queues" == "$expected_queues" ]] || { echo "FAIL: $queues queues, expected $expected_queues"; exit 1; }
 [[ "$bindings" == "$expected_bindings" ]] || { echo "FAIL: $bindings bindings, expected $expected_bindings"; exit 1; }
