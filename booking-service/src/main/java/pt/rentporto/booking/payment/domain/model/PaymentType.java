@@ -9,5 +9,9 @@ public enum PaymentType {
     /** All or part of a prepayment given back. */
     REFUND,
     /** The security deposit of a rental, held on the card of the prepayment at pick-up, not debited. */
-    DEPOSIT
+    DEPOSIT,
+    /** What is due at the return, up to the deposit, captured from it; the rest of the deposit is released. */
+    CAPTURE,
+    /** What is due at the return above the deposit, charged to the same card. */
+    EXTRA_CHARGE
 }

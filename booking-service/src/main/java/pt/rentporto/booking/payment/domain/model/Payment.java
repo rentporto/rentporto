@@ -13,10 +13,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A payment of a reservation with the payment provider (ADR-29, ADR-42, ADR-43, ADR-44): its prepayment, the refund
- * of it, or the security deposit held at pick-up. It is recorded as {@code PENDING} before the provider is called,
- * and ends {@code SUCCEEDED} or {@code FAILED} once, with the answer; a refund the provider did not answer, and a
- * deposit the agent asks for again, can be sent again.
+ * A payment of a reservation with the payment provider (ADR-29, ADR-42 to ADR-45): its prepayment, the refund of
+ * it, the security deposit held at pick-up, or the capture of the deposit and the charge above it at the return. It
+ * is recorded as {@code PENDING} before the provider is called, and ends {@code SUCCEEDED} or {@code FAILED} once,
+ * with the answer; a refund, a capture or a charge the provider did not answer, and a deposit the agent asks for
+ * again, can be sent again.
  */
 @Entity
 @Table(name = "payments", schema = "payment")
@@ -75,6 +76,15 @@ public class Payment {
 
     @Column(name = "attempted_at")
     private Instant attemptedAt;
+
+    @Column(name = "settles", updatable = false)
+    private UUID settles;
+
+    @Column(name = "released_cents", updatable = false)
+    private Long releasedCents;
+
+    @Column(name = "settled_at")
+    private Instant settledAt;
 
     protected Payment() {
     }
@@ -201,13 +211,108 @@ public class Payment {
     }
 
     /**
-     * Sends a refund to the provider again, after the provider did not answer the last time.
+     * The capture of what is due from a deposit held; the rest of the deposit is released.
      *
-     * @return {@code true} if it is pending again; {@code false} if it is not a refund left unanswered
+     * @param id          capture identifier
+     * @param deposit     deposit settled; it must be held
+     * @param amountCents amount captured, in cents, from zero, which releases the whole deposit, to the deposit
+     * @param now         current instant
+     * @return the capture, {@code PENDING}
+     * @throws IllegalArgumentException if the deposit is not held or the amount is not within it
+     */
+    public static Payment capture(UUID id, Payment deposit, long amountCents, Instant now) {
+        requireHeld(deposit);
+        if (amountCents < 0 || amountCents > deposit.amountCents) {
+            throw new IllegalArgumentException("a capture must be within the " + deposit.amountCents
+                    + " cents of the deposit, was " + amountCents);
+        }
+        Payment capture = settling(id, deposit, PaymentType.CAPTURE, amountCents, now);
+        capture.releasedCents = deposit.amountCents - amountCents;
+        return capture;
+    }
+
+    /**
+     * The charge of what is due above a deposit held, to the same card.
+     *
+     * @param id          charge identifier
+     * @param deposit     deposit settled; it must be held
+     * @param amountCents amount charged above the deposit, in cents
+     * @param now         current instant
+     * @return the charge, {@code PENDING}
+     * @throws IllegalArgumentException if the deposit is not held or the amount is not positive
+     */
+    public static Payment extraCharge(UUID id, Payment deposit, long amountCents, Instant now) {
+        requireHeld(deposit);
+        if (amountCents <= 0) {
+            throw new IllegalArgumentException("a charge above the deposit must be positive, was " + amountCents);
+        }
+        return settling(id, deposit, PaymentType.EXTRA_CHARGE, amountCents, now);
+    }
+
+    private static void requireHeld(Payment deposit) {
+        if (deposit.type != PaymentType.DEPOSIT || deposit.status != PaymentStatus.SUCCEEDED) {
+            throw new IllegalArgumentException("only a deposit held can be settled, not " + deposit.id);
+        }
+    }
+
+    private static Payment settling(UUID id, Payment deposit, PaymentType type, long amountCents, Instant now) {
+        Payment payment = new Payment();
+        payment.id = Objects.requireNonNull(id, "id");
+        payment.reservationId = deposit.reservationId;
+        payment.customerId = deposit.customerId;
+        payment.type = type;
+        payment.status = PaymentStatus.PENDING;
+        payment.amountCents = amountCents;
+        payment.paymentMethodId = deposit.paymentMethodId;
+        payment.rentalId = deposit.rentalId;
+        payment.settles = deposit.id;
+        payment.createdAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        return payment;
+    }
+
+    /**
+     * Records that the payment is being sent to the provider now.
+     *
+     * @param now current instant
+     */
+    public void markAttempted(Instant now) {
+        attemptedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /**
+     * Records that a deposit held was settled, once its capture and any charge above it got their answer.
+     *
+     * @param now current instant
+     * @return {@code true} if it was settled now; {@code false} if it is not a deposit held or was already settled
+     */
+    public boolean markSettled(Instant now) {
+        if (type != PaymentType.DEPOSIT || status != PaymentStatus.SUCCEEDED || settledAt != null) {
+            return false;
+        }
+        settledAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        return true;
+    }
+
+    /**
+     * Whether the provider gave this payment its answer: approved, or declined; not pending, nor left unanswered.
+     *
+     * @return {@code true} if it has its final answer
+     */
+    public boolean answered() {
+        return status == PaymentStatus.SUCCEEDED
+                || status == PaymentStatus.FAILED && !PROVIDER_UNAVAILABLE.equals(failureReason);
+    }
+
+    /**
+     * Sends a refund, a capture or a charge above the deposit to the provider again, after the provider did not
+     * answer the last time.
+     *
+     * @return {@code true} if it is pending again; {@code false} if it is not one of them left unanswered
      */
     public boolean retry() {
-        if (type != PaymentType.REFUND || status != PaymentStatus.FAILED
-                || !PROVIDER_UNAVAILABLE.equals(failureReason)) {
+        boolean retried = type == PaymentType.REFUND || type == PaymentType.CAPTURE
+                || type == PaymentType.EXTRA_CHARGE;
+        if (!retried || status != PaymentStatus.FAILED || !PROVIDER_UNAVAILABLE.equals(failureReason)) {
             return false;
         }
         status = PaymentStatus.PENDING;
@@ -312,5 +417,17 @@ public class Payment {
 
     public Instant attemptedAt() {
         return attemptedAt;
+    }
+
+    public UUID settles() {
+        return settles;
+    }
+
+    public long releasedCents() {
+        return releasedCents == null ? 0 : releasedCents;
+    }
+
+    public Instant settledAt() {
+        return settledAt;
     }
 }

@@ -1,5 +1,6 @@
 package pt.rentporto.booking.payment.domain.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import pt.rentporto.booking.payment.domain.model.Payment;
@@ -74,4 +75,21 @@ public interface Payments {
      * @return the deposit, if one was requested with that key
      */
     Optional<Payment> lockDeposit(UUID reservationId, String idempotencyKey);
+
+    /**
+     * Stores a new capture or charge above a deposit, unless the deposit already has one of that type, also when two
+     * requests try at the same time.
+     *
+     * @param settlement the capture or the charge, {@code PENDING}
+     * @return {@code true} if it was stored; {@code false} if the deposit already had one
+     */
+    boolean addSettlementIfAbsent(Payment settlement);
+
+    /**
+     * The capture and the charge above a deposit, locked until the end of the transaction.
+     *
+     * @param depositId deposit
+     * @return those requested, the capture first
+     */
+    List<Payment> lockSettlementsOf(UUID depositId);
 }

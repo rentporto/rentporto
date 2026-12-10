@@ -21,4 +21,15 @@ public interface PaymentMessages {
      * @param refund the refund, {@code SUCCEEDED}
      */
     void refunded(Payment refund);
+
+    /**
+     * Publishes {@code DepositSettled} on {@code payment.deposit-settled}, for the rental-service to close the
+     * agreement.
+     *
+     * @param deposit     the deposit settled
+     * @param captured    amount captured from the deposit and charged above it, in cents
+     * @param released    part of the deposit released, in cents
+     * @param outstanding amount still owed because the provider declined it, in cents
+     */
+    void depositSettled(Payment deposit, long captured, long released, long outstanding);
 }
