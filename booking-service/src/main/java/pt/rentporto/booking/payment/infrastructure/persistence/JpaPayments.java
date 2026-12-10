@@ -57,4 +57,44 @@ class JpaPayments implements Payments {
                 .getResultStream()
                 .findFirst();
     }
+
+    @Override
+    public boolean addRefundIfAbsent(Payment refund) {
+        int inserted = entityManager.createNativeQuery("""
+                        INSERT INTO payment.payments (id, reservation_id, customer_id, type, status, amount_cents,
+                                                      payment_method_id, created_at, refund_of, refund_reason)
+                        VALUES (:id, :reservation, :customer, :type, :status, :amount, :card, :createdAt,
+                                :refundOf, :reason)
+                        ON CONFLICT (refund_of) WHERE type = 'REFUND' DO NOTHING
+                        """)
+                .setParameter("id", refund.id())
+                .setParameter("reservation", refund.reservationId())
+                .setParameter("customer", refund.customerId())
+                .setParameter("type", refund.type().name())
+                .setParameter("status", refund.status().name())
+                .setParameter("amount", refund.amountCents())
+                .setParameter("card", refund.paymentMethodId())
+                .setParameter("createdAt", refund.createdAt())
+                .setParameter("refundOf", refund.refundOf())
+                .setParameter("reason", refund.refundReason())
+                .executeUpdate();
+        return inserted == 1;
+    }
+
+    @Override
+    public Optional<Payment> withId(UUID id) {
+        return Optional.ofNullable(entityManager.find(Payment.class, id));
+    }
+
+    @Override
+    public Optional<Payment> lockRefundOf(UUID prepaymentId) {
+        return entityManager.createQuery("""
+                        SELECT p FROM Payment p WHERE p.refundOf = :prepayment AND p.type = :refund
+                        """, Payment.class)
+                .setParameter("prepayment", prepaymentId)
+                .setParameter("refund", PaymentType.REFUND)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultStream()
+                .findFirst();
+    }
 }

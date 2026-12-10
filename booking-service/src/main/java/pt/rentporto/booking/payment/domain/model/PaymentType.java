@@ -5,5 +5,7 @@ package pt.rentporto.booking.payment.domain.model;
  */
 public enum PaymentType {
     /** The prepayment of a reservation, charged when it is booked. */
-    PREPAYMENT
+    PREPAYMENT,
+    /** All or part of a prepayment given back. */
+    REFUND
 }
