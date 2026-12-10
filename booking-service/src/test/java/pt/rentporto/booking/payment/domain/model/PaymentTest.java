@@ -132,6 +132,64 @@ class PaymentTest {
         assertThat(prepayment.retryDeposit(later, timeout)).isFalse();
     }
 
+    @Test
+    void aHeldDepositIsSettledByACaptureUpToItReleasingTheRestAndAChargeAboveIt() {
+        Payment prepayment = prepayment();
+        prepayment.succeed("sim_ch_1", NOW);
+        Payment deposit = deposit(prepayment);
+        assertThatThrownBy(() -> Payment.capture(UUID.randomUUID(), deposit, 0, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        deposit.succeed("sim_dp_1", NOW);
+
+        Payment capture = Payment.capture(UUID.randomUUID(), deposit, 30000, NOW);
+        Payment nothing = Payment.capture(UUID.randomUUID(), deposit, 0, NOW);
+        Payment extra = Payment.extraCharge(UUID.randomUUID(), deposit, 5000, NOW);
+
+        assertThat(capture.type()).isEqualTo(PaymentType.CAPTURE);
+        assertThat(capture.status()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(capture.settles()).isEqualTo(deposit.id());
+        assertThat(capture.rentalId()).isEqualTo(deposit.rentalId());
+        assertThat(capture.paymentMethodId()).isEqualTo("card_ok");
+        assertThat(capture.amountCents()).isEqualTo(30000);
+        assertThat(capture.releasedCents()).isEqualTo(70000);
+        assertThat(nothing.releasedCents()).isEqualTo(100000);
+        assertThat(extra.type()).isEqualTo(PaymentType.EXTRA_CHARGE);
+        assertThat(extra.settles()).isEqualTo(deposit.id());
+        assertThat(extra.releasedCents()).isZero();
+        assertThatThrownBy(() -> Payment.capture(UUID.randomUUID(), deposit, 100001, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Payment.extraCharge(UUID.randomUUID(), deposit, 0, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Payment.capture(UUID.randomUUID(), prepayment, 0, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aDepositIsSettledOnceAndOnlyAnAnswerCountsAsFinal() {
+        Payment prepayment = prepayment();
+        prepayment.succeed("sim_ch_1", NOW);
+        Payment deposit = deposit(prepayment);
+        assertThat(deposit.markSettled(NOW)).isFalse();
+        deposit.succeed("sim_dp_1", NOW);
+        Payment approved = Payment.capture(UUID.randomUUID(), deposit, 1000, NOW);
+        approved.succeed("sim_cp_1", NOW);
+        Payment declined = Payment.extraCharge(UUID.randomUUID(), deposit, 1000, NOW);
+        declined.fail("CARD_DECLINED", NOW);
+        Payment unanswered = Payment.extraCharge(UUID.randomUUID(), deposit, 1000, NOW);
+        unanswered.fail(Payment.PROVIDER_UNAVAILABLE, NOW);
+        Payment pending = Payment.capture(UUID.randomUUID(), deposit, 1000, NOW);
+
+        assertThat(approved.answered()).isTrue();
+        assertThat(declined.answered()).isTrue();
+        assertThat(unanswered.answered()).isFalse();
+        assertThat(pending.answered()).isFalse();
+        assertThat(declined.retry()).isFalse();
+        assertThat(unanswered.retry()).isTrue();
+        assertThat(deposit.markSettled(NOW)).isTrue();
+        assertThat(deposit.settledAt()).isNotNull();
+        assertThat(deposit.markSettled(NOW)).isFalse();
+    }
+
     private static Payment deposit(Payment prepayment) {
         return Payment.deposit(UUID.randomUUID(), prepayment, UUID.randomUUID(), 100000, "key", NOW);
     }
