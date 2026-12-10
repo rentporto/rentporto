@@ -261,8 +261,9 @@ paths:
       - Internal
   /payments:
     get:
-      description: "Lists the payments of a reservation. Roles: CUSTOMER (owner),\
-        \ AGENT, ADMIN."
+      description: |-
+        Lists the payments of a reservation, of every type and state, the oldest first; none for a reservation never
+         charged. Business errors: <code>RESERVATION_NOT_OWNED</code>. Roles: CUSTOMER (owner), AGENT, ADMIN.
       operationId: payments
       parameters:
       - description: reservation identifier
@@ -287,7 +288,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
-      summary: Lists the payments of a reservation.
+      summary: |-
+        Lists the payments of a reservation, of every type and state, the oldest first; none for a reservation never
+         charged.
       tags:
       - Payments
   /quotes:
@@ -425,10 +428,13 @@ paths:
       - Price list
   /receipts/{id}:
     get:
-      description: "Reads a receipt. Roles: CUSTOMER (owner)."
+      description: |-
+        Reads the receipt of a reservation: the prepayment, the charges at the return and the refunds, itemised. Its
+         identifier is the reservation. Business errors: <code>RECEIPT_NOT_FOUND</code>, <code>RESERVATION_NOT_OWNED</code>. Roles:
+         CUSTOMER (owner).
       operationId: receipt
       parameters:
-      - description: receipt identifier
+      - description: "receipt identifier, the reservation"
         in: path
         name: id
         required: true
@@ -448,7 +454,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Error
-      summary: Reads a receipt.
+      summary: "Reads the receipt of a reservation: the prepayment, the charges at\
+        \ the return and the refunds, itemised."
       tags:
       - Receipts
   /reservations:
@@ -937,6 +944,7 @@ components:
           enum:
           - PREPAYMENT
           - DEPOSIT
+          - CAPTURE
           - EXTRA_CHARGE
           - REFUND
     ProblemDetail:
@@ -1105,10 +1113,20 @@ components:
       properties:
         amount:
           $ref: "#/components/schemas/Money"
-          description: amount charged
+          description: amount charged or refunded
         description:
           type: string
-          description: what was charged
+          description: what was charged or refunded
+        type:
+          type: string
+          description: what the payment is for; a <code>REFUND</code> is subtracted
+            from the total
+          enum:
+          - PREPAYMENT
+          - DEPOSIT
+          - CAPTURE
+          - EXTRA_CHARGE
+          - REFUND
     ReceiptResponse:
       type: object
       description: Receipt of what a customer paid for a reservation.
@@ -1119,20 +1137,20 @@ components:
           description: instant the receipt was issued
         lines:
           type: array
-          description: amounts charged
+          description: "amounts charged and refunded, in the order they were completed"
           items:
             $ref: "#/components/schemas/ReceiptLine"
         receiptId:
           type: string
           format: uuid
-          description: receipt identifier
+          description: "receipt identifier, the same as the reservation"
         reservationId:
           type: string
           format: uuid
           description: reservation the receipt refers to
         total:
           $ref: "#/components/schemas/Money"
-          description: total charged
+          description: "total charged, less the refunds"
         vat:
           $ref: "#/components/schemas/Money"
           description: VAT included in the total

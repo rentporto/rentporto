@@ -14,7 +14,8 @@ import pt.rentporto.booking.payment.api.response.PaymentResponse;
 public interface PaymentsApi {
 
     /**
-     * Lists the payments of a reservation. Roles: CUSTOMER (owner), AGENT, ADMIN.
+     * Lists the payments of a reservation, of every type and state, the oldest first; none for a reservation never
+     * charged. Business errors: {@code RESERVATION_NOT_OWNED}. Roles: CUSTOMER (owner), AGENT, ADMIN.
      *
      * @param reservationId reservation identifier
      * @return the payments

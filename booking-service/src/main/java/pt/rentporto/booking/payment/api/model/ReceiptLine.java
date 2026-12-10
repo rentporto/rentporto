@@ -5,8 +5,9 @@ import pt.rentporto.events.Money;
 /**
  * Line of a receipt.
  *
- * @param description what was charged
- * @param amount      amount charged
+ * @param type        what the payment is for; a {@code REFUND} is subtracted from the total
+ * @param description what was charged or refunded
+ * @param amount      amount charged or refunded
  */
-public record ReceiptLine(String description, Money amount) {
+public record ReceiptLine(PaymentType type, String description, Money amount) {
 }

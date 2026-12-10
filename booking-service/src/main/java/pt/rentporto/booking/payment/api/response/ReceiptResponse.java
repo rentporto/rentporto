@@ -9,11 +9,11 @@ import pt.rentporto.events.Money;
 /**
  * Receipt of what a customer paid for a reservation.
  *
- * @param receiptId     receipt identifier
+ * @param receiptId     receipt identifier, the same as the reservation
  * @param reservationId reservation the receipt refers to
- * @param lines         amounts charged
+ * @param lines         amounts charged and refunded, in the order they were completed
  * @param vat           VAT included in the total
- * @param total         total charged
+ * @param total         total charged, less the refunds
  * @param issuedAt      instant the receipt was issued
  */
 public record ReceiptResponse(
