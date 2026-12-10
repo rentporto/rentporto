@@ -1,5 +1,5 @@
 spring:
   datasource:
-    url: jdbc:postgresql://${rentporto.postgres.host}:5432/rental
+    url: jdbc:postgresql://${rentporto.postgres.host}:${rentporto.postgres.port}/rental
     username: rental
     password: ${RENTAL_DB_PASSWORD:rental}

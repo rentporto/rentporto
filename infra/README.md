@@ -19,6 +19,8 @@ Without a `.env`, the default passwords of `.env.example` are used.
 
 Ports of the services: gateway 8080, auth 8081, customer 8082, fleet 8083, booking 8084, rental 8085, notification 8086, config-server 8888.
 
+When another program on the machine already uses a port, the `.env` or the shell can move PostgreSQL (`RENTPORTO_POSTGRES_PORT`), RabbitMQ (`RENTPORTO_RABBITMQ_PORT`, `RENTPORTO_RABBITMQ_CONSOLE_PORT`) and the gateway (`RENTPORTO_GATEWAY_PORT`) to another port of the host; `dev.sh`, the services and `verify.sh` follow (ADR-47). The other ports, and the targets of Prometheus, stay fixed.
+
 ## Config Server
 
 The services read their configuration from the Config Server and do not start without it, so it starts first:

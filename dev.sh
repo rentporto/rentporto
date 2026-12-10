@@ -13,12 +13,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The .env sets the passwords and, when this machine already uses them, other host ports (ADR-47).
+if [[ -f .env ]]; then
+    set -a
+    . ./.env
+    set +a
+fi
+
 SERVICES="auth-service customer-service fleet-service booking-service rental-service notification-service gateway"
 
 port() {
     case "$1" in
         config-server) echo 8888 ;;
-        gateway) echo 8080 ;;
+        gateway) echo "${RENTPORTO_GATEWAY_PORT:-8080}" ;;
         auth-service) echo 8081 ;;
         customer-service) echo 8082 ;;
         fleet-service) echo 8083 ;;
@@ -112,8 +119,8 @@ run_all() {
     done
 
     echo
-    echo "API:        http://localhost:8080/api/v1"
-    echo "Swagger UI: http://localhost:8080/api/docs"
+    echo "API:        http://localhost:$(port gateway)/api/v1"
+    echo "Swagger UI: http://localhost:$(port gateway)/api/docs"
     echo "Mailpit:    http://localhost:8025"
     echo "Logs:       <service>/target/<service>.log"
     echo "Stop:       ./dev.sh stop"
