@@ -2,6 +2,7 @@ package pt.rentporto.booking.payment.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -135,5 +136,41 @@ class JpaPayments implements Payments {
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultStream()
                 .findFirst();
+    }
+
+    @Override
+    public boolean addSettlementIfAbsent(Payment settlement) {
+        String conflict = settlement.type() == PaymentType.CAPTURE ? "CAPTURE" : "EXTRA_CHARGE";
+        int inserted = entityManager.createNativeQuery("""
+                        INSERT INTO payment.payments (id, reservation_id, customer_id, type, status, amount_cents,
+                                                      payment_method_id, created_at, rental_id, settles,
+                                                      released_cents)
+                        VALUES (:id, :reservation, :customer, :type, :status, :amount, :card, :createdAt,
+                                :rental, :settles, CAST(:released AS BIGINT))
+                        ON CONFLICT (settles) WHERE type = '%s' DO NOTHING
+                        """.formatted(conflict))
+                .setParameter("id", settlement.id())
+                .setParameter("reservation", settlement.reservationId())
+                .setParameter("customer", settlement.customerId())
+                .setParameter("type", settlement.type().name())
+                .setParameter("status", settlement.status().name())
+                .setParameter("amount", settlement.amountCents())
+                .setParameter("card", settlement.paymentMethodId())
+                .setParameter("createdAt", settlement.createdAt())
+                .setParameter("rental", settlement.rentalId())
+                .setParameter("settles", settlement.settles())
+                .setParameter("released", settlement.type() == PaymentType.CAPTURE ? settlement.releasedCents() : null)
+                .executeUpdate();
+        return inserted == 1;
+    }
+
+    @Override
+    public List<Payment> lockSettlementsOf(UUID depositId) {
+        return entityManager.createQuery("""
+                        SELECT p FROM Payment p WHERE p.settles = :deposit ORDER BY p.type
+                        """, Payment.class)
+                .setParameter("deposit", depositId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
     }
 }
