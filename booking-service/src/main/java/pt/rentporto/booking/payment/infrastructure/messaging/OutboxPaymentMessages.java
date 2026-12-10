@@ -7,6 +7,7 @@ import pt.rentporto.booking.payment.application.port.PaymentMessages;
 import pt.rentporto.booking.payment.domain.model.Payment;
 import pt.rentporto.events.EventEnvelope;
 import pt.rentporto.events.Money;
+import pt.rentporto.events.payment.DepositSettled;
 import pt.rentporto.events.payment.PaymentFailed;
 import pt.rentporto.events.payment.PaymentRefunded;
 import pt.rentporto.events.topology.RoutingKeys;
@@ -40,5 +41,13 @@ class OutboxPaymentMessages implements PaymentMessages {
                 refund.refundOf(), refund.reservationId(), refund.customerId(), Money.ofCents(refund.amountCents()));
         outbox.publish(RoutingKeys.PAYMENT_REFUNDED, new EventEnvelope<>(UUID.randomUUID(),
                 PaymentRefunded.class.getSimpleName(), 1, clock.instant(), refund.reservationId().toString(), event));
+    }
+
+    @Override
+    public void depositSettled(Payment deposit, long captured, long released, long outstanding) {
+        DepositSettled event = new DepositSettled(deposit.rentalId(), deposit.id(), Money.ofCents(captured),
+                Money.ofCents(released), Money.ofCents(outstanding));
+        outbox.publish(RoutingKeys.DEPOSIT_SETTLED, new EventEnvelope<>(UUID.randomUUID(),
+                DepositSettled.class.getSimpleName(), 1, clock.instant(), deposit.rentalId().toString(), event));
     }
 }
