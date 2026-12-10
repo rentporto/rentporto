@@ -14,4 +14,11 @@ public interface PaymentMessages {
      * @param payment the prepayment, {@code FAILED}
      */
     void failed(Payment payment);
+
+    /**
+     * Publishes {@code PaymentRefunded} on {@code payment.refunded}, for the email to the customer.
+     *
+     * @param refund the refund, {@code SUCCEEDED}
+     */
+    void refunded(Payment refund);
 }

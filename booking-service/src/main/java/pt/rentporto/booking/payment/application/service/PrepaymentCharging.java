@@ -32,9 +32,6 @@ import pt.rentporto.booking.payment.domain.repository.Payments;
 @Service
 public class PrepaymentCharging {
 
-    /** Reason of a payment the provider did not answer. */
-    static final String PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE";
-
     private static final Logger LOG = LoggerFactory.getLogger(PrepaymentCharging.class);
 
     private final Payments payments;
@@ -88,7 +85,7 @@ public class PrepaymentCharging {
             }
             return;
         }
-        String reason = outcome == null ? PROVIDER_UNAVAILABLE : outcome.declineReason().name();
+        String reason = outcome == null ? Payment.PROVIDER_UNAVAILABLE : outcome.declineReason().name();
         if (payment.fail(reason, clock.instant())) {
             events.publishEvent(new PaymentFailed(payment.id(), payment.reservationId(), reason));
             messages.failed(payment);
