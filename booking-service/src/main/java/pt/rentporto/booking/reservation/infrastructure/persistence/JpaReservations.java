@@ -129,6 +129,13 @@ class JpaReservations implements Reservations {
     }
 
     @Override
+    public long countIn(ReservationStatus status) {
+        return entityManager.createQuery("SELECT count(r) FROM Reservation r WHERE r.status = :status", Long.class)
+                .setParameter("status", status)
+                .getSingleResult();
+    }
+
+    @Override
     public void add(Reservation reservation) {
         try {
             entityManager.persist(reservation);

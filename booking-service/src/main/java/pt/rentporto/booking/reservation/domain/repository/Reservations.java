@@ -7,6 +7,7 @@ import java.util.UUID;
 import pt.rentporto.booking.reservation.domain.exception.IdempotencyKeyTakenException;
 import pt.rentporto.booking.reservation.domain.exception.QuoteAlreadyUsedException;
 import pt.rentporto.booking.reservation.domain.model.Reservation;
+import pt.rentporto.booking.reservation.domain.model.ReservationStatus;
 import pt.rentporto.booking.reservation.domain.model.StationCategory;
 
 /**
@@ -91,6 +92,14 @@ public interface Reservations {
      * @return the reservations to pick up
      */
     List<Reservation> toPickUp(String station, Instant from, Instant to);
+
+    /**
+     * Counts the reservations in a state.
+     *
+     * @param status state
+     * @return how many there are
+     */
+    long countIn(ReservationStatus status);
 
     /**
      * Stores a new reservation.

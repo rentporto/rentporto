@@ -874,7 +874,7 @@
           },
           "decimals": 0,
           "min": 0,
-          "noValue": "The booking-service does not expose its reservations yet"
+          "noValue": "No reservations"
         },
         "overrides": []
       },
