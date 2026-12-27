@@ -5,11 +5,11 @@ title Containers of RentPorto
 
 actor "Customer, agent,\nmanagers, administrator" as user
 rectangle "Ingress (Traefik)\nroutes only /api" as ingress
-rectangle "**gateway**\nSpring Cloud Gateway\nJWT check · routes · login rate limit\nSwagger UI of every service" as gw
+rectangle "**gateway**\nSpring Cloud Gateway\nJWT check · routes · rate limits\nSwagger UI of every service" as gw
 rectangle "**auth-service**\naccounts, login, JWT, JWKS" as auth
 rectangle "**customer-service**\nprofiles, driver profile" as cus
 rectangle "**fleet-service**\ncategories, vehicles, transfers,\nvehicle assignment" as fle
-rectangle "**booking-service**\nreservation · pricing · payment\n(API contract; designed)" as boo
+rectangle "**booking-service**\nprice list, quotes, availability,\nreservations, simulated payments" as boo
 rectangle "**rental-service**\nrental agreements, pick-up,\nreturn, settlement" as ren
 rectangle "**notification-service**\nemails, pick-up reminders" as noti
 queue "**RabbitMQ**\ntopic exchange rentporto.events\none queue and DLQ per consumer" as mq
@@ -29,7 +29,7 @@ gw --> ren
 gw --> noti
 ren --> fle : REST /internal
 ren --> boo : REST /internal
-boo ..> cus : REST /internal
+boo --> cus : REST /internal
 cus --> mq : events
 fle <--> mq : events
 boo <--> mq : events, commands
