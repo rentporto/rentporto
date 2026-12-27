@@ -2,7 +2,6 @@ package pt.rentporto.booking.reservation.infrastructure.persistence;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import java.sql.Date;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -108,18 +107,15 @@ class JpaCapacityUsages implements CapacityUsages {
 
     private Map<String, List<LocalDate>> openOccupationsFrom(String stationCode) {
         Map<String, List<LocalDate>> open = new HashMap<>();
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = entityManager.createNativeQuery("""
-                        SELECT category_code, first_day FROM reservation.reservations
-                        WHERE pickup_station = :station AND return_station <> pickup_station
-                          AND occupation_released_at IS NULL
-                        """)
+        entityManager.createQuery("""
+                        SELECT r.categoryCode, r.firstDay FROM Reservation r
+                        WHERE r.pickupStation = :station AND r.returnStation <> r.pickupStation
+                          AND r.capacityReleasedAt IS NULL
+                        """, Object[].class)
                 .setParameter("station", stationCode)
-                .getResultList();
-        for (Object[] row : rows) {
-            LocalDate firstDay = row[1] instanceof Date date ? date.toLocalDate() : (LocalDate) row[1];
-            open.computeIfAbsent((String) row[0], code -> new ArrayList<>()).add(firstDay);
-        }
+                .getResultList()
+                .forEach(row -> open.computeIfAbsent((String) row[0], code -> new ArrayList<>())
+                        .add((LocalDate) row[1]));
         return open;
     }
 }

@@ -29,8 +29,9 @@ import pt.rentporto.booking.payment.application.port.ProviderCalls;
  *       is refused at once, so a slow provider never takes the threads of search and quotes;</li>
  *   <li><b>timeout</b>: a call with no answer within {@code timeout} is abandoned and its thread interrupted;</li>
  *   <li><b>circuit breaker</b> {@code payment-provider}: opens when half of the last ten calls, at least five, got no
- *       answer, and lets a call through again after 30 s. A declined card is an answer, not a failure. It is created
- *       when the service starts, in the registry whose metrics feed the dashboard (ADR-26).</li>
+ *       answer. After 30 s it lets a single call through, whose answer closes it and whose failure opens it again. A
+ *       declined card is an answer, not a failure. It is created when the service starts, in the registry whose
+ *       metrics feed the dashboard (ADR-26).</li>
  * </ul>
  * Each of the three ends in {@link PaymentProviderUnavailableException}. There are no retries (ADR-29).
  */
@@ -47,6 +48,7 @@ class Resilience4jProviderCalls implements ProviderCalls, DisposableBean {
             .minimumNumberOfCalls(5)
             .failureRateThreshold(50)
             .waitDurationInOpenState(Duration.ofSeconds(30))
+            .permittedNumberOfCallsInHalfOpenState(1)
             .recordExceptions(PaymentProviderUnavailableException.class)
             .build();
 

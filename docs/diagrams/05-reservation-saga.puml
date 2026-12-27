@@ -1,6 +1,6 @@
 @startuml
 !include style.iuml
-title Reservation saga (designed; ADR-06, ADR-29)
+title Reservation saga (ADR-06, ADR-29)
 autonumber
 
 actor Customer as cust
@@ -18,11 +18,12 @@ participant "notification-service" as noti
 
 cust -> gw : POST /api/v1/reservations\n(quote, payment method)
 gw -> res : POST /reservations
-res -> cus : GET /internal/customers/{id}/driver-profile
+res -> pri : read the quote
+pri --> res : quote, not expired
+res -> cus : GET /internal/customers/{id}/driver-profile\n(2 s timeout, circuit breaker)
 cus --> res : age and licence years
 group one transaction
-  res -> res : lock the capacity of the\nstation and category
-  res -> pri : mark the quote as used
+  res -> res : the quote was not booked yet;\nlock the capacity and the days of\nthe station and category
   res -> res : Reservation PENDING_PAYMENT\n+ ReservationPaymentRequested
 end
 res --> gw : 202 Accepted
@@ -30,7 +31,7 @@ gw --> cust : 202 Accepted
 
 == after the commit ==
 res ->> pay : ReservationPaymentRequested\n(internal event)
-pay -> prov : charge the prepayment\n(timeout, bulkhead)
+pay -> prov : charge the prepayment\n(own thread pool, 5 s timeout,\ncircuit breaker)
 alt card accepted
   prov --> pay : approved
   pay ->> res : PaymentCompleted
@@ -49,5 +50,6 @@ end
 note over res
   A scheduler expires the reservations not paid within 15 minutes
   (ReservationExpired); a payment that arrives later is refunded (PaymentRefunded).
+  A cancellation or a no-show is also refunded, after its fee.
 end note
 @enduml

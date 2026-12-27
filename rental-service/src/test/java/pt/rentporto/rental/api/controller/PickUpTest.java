@@ -91,8 +91,9 @@ class PickUpTest {
     }
 
     @AfterEach
-    void closeTheCircuit() {
+    void closeTheCircuits() {
         circuitBreakers.getCircuitBreakerRegistry().circuitBreaker("payment").reset();
+        circuitBreakers.getCircuitBreakerRegistry().circuitBreaker("fleet").reset();
     }
 
     @Test
@@ -201,6 +202,54 @@ class PickUpTest {
 
         fleet.verify(2, postRequestedFor(urlEqualTo(ASSIGNMENTS))
                 .withHeader("Idempotency-Key", equalTo("assignment-" + agreement.id())));
+    }
+
+    @Test
+    void aFleetThatTakesMoreThan3SecondsIsAskedAgainWithTheSameKey() throws Exception {
+        RentalAgreement agreement = awaitingPickup();
+        depositHeld(agreement);
+        fleet.stubFor(post(ASSIGNMENTS).inScenario("slow").whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(vehicle("EE-56-FF", 800).withFixedDelay(4000)).willSetStateTo("fast"));
+        fleet.stubFor(post(ASSIGNMENTS).inScenario("slow").whenScenarioStateIs("fast")
+                .willReturn(vehicle("EE-56-FF", 800)));
+
+        pickUp(agreement.id(), "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.licensePlate").value("EE-56-FF"));
+
+        fleet.verify(2, postRequestedFor(urlEqualTo(ASSIGNMENTS))
+                .withHeader("Idempotency-Key", equalTo("assignment-" + agreement.id())));
+    }
+
+    @Test
+    void aFleetThatKeepsFailingIsNoLongerCalledUntilTheCircuitCloses() throws Exception {
+        fleet.stubFor(post(ASSIGNMENTS).willReturn(aResponse().withStatus(500)));
+
+        for (int i = 0; i < 6; i++) {
+            RentalAgreement agreement = awaitingPickup();
+            depositHeld(agreement);
+            pickUp(agreement.id(), "{}")
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("FLEET_UNAVAILABLE"));
+        }
+
+        fleet.verify(5, postRequestedFor(urlEqualTo(ASSIGNMENTS)));
+    }
+
+    @Test
+    void stationsWithoutAVehicleAreAnswersThatDoNotOpenTheCircuit() throws Exception {
+        fleet.stubFor(post(ASSIGNMENTS).willReturn(problem(409, "NO_VEHICLE_AVAILABLE")));
+        for (int i = 0; i < 6; i++) {
+            RentalAgreement agreement = awaitingPickup();
+            depositHeld(agreement);
+            pickUp(agreement.id(), "{}").andExpect(status().isConflict());
+        }
+
+        RentalAgreement agreement = awaitingPickup();
+        depositHeld(agreement);
+        vehicleAssigned(agreement, "AA-12-BB", 12000);
+
+        pickUp(agreement.id(), "{}").andExpect(status().isOk());
     }
 
     @Test

@@ -15,7 +15,7 @@ Without a `.env`, the default passwords of `.env.example` are used.
 | Prometheus | http://localhost:9090, scrapes the applications running on the host and the RabbitMQ queues | — |
 | Grafana | http://localhost:3000, with the Prometheus datasource and the RentPorto dashboard (http://localhost:3000/d/rentporto) provisioned | `admin` / `rentporto` |
 | Zipkin | http://localhost:9411, receives every trace of the applications running on the host | — |
-| WireMock | http://localhost:8089, stands in for another service in manual runs (for example, the deposit of the booking-service while it does not exist); mappings in `infra/wiremock/mappings` | — |
+| WireMock | http://localhost:8089, stands in for another service in manual runs; mappings in `infra/wiremock/mappings` | — |
 
 Ports of the services: gateway 8080, auth 8081, customer 8082, fleet 8083, booking 8084, rental 8085, notification 8086, config-server 8888.
 
@@ -52,6 +52,15 @@ There is no external payment provider: the `payment` module of the booking-servi
 | `card_no_extra` | approves the charge and the deposit; declines the charge above the deposit, which stays outstanding |
 | `card_slow` | does not answer within the timeout (`PROVIDER_UNAVAILABLE`); opens the `payment-provider` circuit breaker |
 | any other | declines (`UNKNOWN_CARD`) |
+
+To see the resilience to a provider that does not answer, with the local environment running:
+
+1. book five quotes with `card_slow`: each reservation becomes `PAYMENT_FAILED` after 5 s, and the fifth opens the circuit breaker;
+2. the "Circuit breakers" panel of the RentPorto dashboard (http://localhost:3000/d/rentporto) shows `booking-service · payment-provider` as OPEN at the next scrape of Prometheus, within 15 s, and "Reservations by status" counts the failed ones;
+3. `GET /availability` and `POST /quotes` keep answering, and a booking, whatever its card, fails at once with `PROVIDER_UNAVAILABLE`;
+4. after 30 s, a booking with `card_ok` is confirmed and closes the circuit breaker.
+
+On k3d each replica of the booking-service has its own circuit breaker, so it takes more bookings to open one; the panel shows OPEN when any replica has it open.
 
 ## RabbitMQ
 

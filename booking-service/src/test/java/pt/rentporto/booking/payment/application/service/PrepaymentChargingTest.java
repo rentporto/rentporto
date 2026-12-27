@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.jayway.jsonpath.JsonPath;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,7 +26,6 @@ import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JCircuit
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -86,7 +86,7 @@ class PrepaymentChargingTest {
     private TransactionTemplate transaction;
 
     @Autowired
-    private JdbcTemplate jdbc;
+    private EntityManager entityManager;
 
     @Autowired
     private MessagingRecords messaging;
@@ -176,8 +176,7 @@ class PrepaymentChargingTest {
         awaitReservation(reservation, ReservationStatus.CONFIRMED);
         await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(5)).until(() ->
                 publications("PaymentCompleted", reservation) == 1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM payment.payments WHERE reservation_id = ?",
-                Integer.class, reservation)).isEqualTo(1);
+        assertThat(payments.ofReservation(reservation)).hasSize(1);
         assertThat(messaging.outbox(RoutingKeys.RESERVATION_CONFIRMED))
                 .filteredOn(event -> event.contains(reservation.toString()))
                 .hasSize(1);
@@ -219,11 +218,14 @@ class PrepaymentChargingTest {
         return transaction.execute(status -> reservations.withId(reservation).orElseThrow().totalCents());
     }
 
-    private int publications(String eventType, UUID reservation) {
-        return jdbc.queryForObject("""
-                SELECT count(*) FROM event_publication
-                WHERE event_type LIKE ? AND serialized_event LIKE ?
-                """, Integer.class, "%." + eventType, "%" + reservation + "%");
+    private long publications(String eventType, UUID reservation) {
+        return ((Number) entityManager.createNativeQuery("""
+                        SELECT count(*) FROM event_publication
+                        WHERE event_type LIKE :type AND serialized_event LIKE :reservation
+                        """)
+                .setParameter("type", "%." + eventType)
+                .setParameter("reservation", "%" + reservation + "%")
+                .getSingleResult()).longValue();
     }
 
     private List<String> paymentFailedMessages(UUID reservation) {

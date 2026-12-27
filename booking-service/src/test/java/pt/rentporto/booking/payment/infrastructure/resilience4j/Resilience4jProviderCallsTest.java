@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -92,6 +93,48 @@ class Resilience4jProviderCallsTest {
         assertThatThrownBy(() -> calls.call("charge", called::incrementAndGet))
                 .isInstanceOf(PaymentProviderUnavailableException.class);
         assertThat(called).hasValue(0);
+    }
+
+    @Test
+    void afterTheWaitASingleCallGoesThroughAndItsAnswerClosesTheCircuitBreaker() throws Exception {
+        breaker.transitionToOpenState();
+        breaker.transitionToHalfOpenState();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Resilience4jProviderCalls patient =
+                new Resilience4jProviderCalls(breaker, new ProviderCallsProperties(Duration.ofSeconds(10), 2, 1));
+        try (ExecutorService callers = Executors.newSingleThreadExecutor()) {
+            Future<String> trial = callers.submit(() -> patient.call("charge", () -> {
+                started.countDown();
+                return await(release);
+            }));
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            AtomicInteger called = new AtomicInteger();
+
+            assertThatThrownBy(() -> patient.call("charge", called::incrementAndGet))
+                    .isInstanceOf(PaymentProviderUnavailableException.class);
+            assertThat(called).hasValue(0);
+            assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+
+            release.countDown();
+            assertThat(trial.get(5, TimeUnit.SECONDS)).isEqualTo("released");
+            assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        } finally {
+            release.countDown();
+            patient.destroy();
+        }
+    }
+
+    @Test
+    void afterTheWaitASingleCallWithNoAnswerOpensTheCircuitBreakerAgain() {
+        breaker.transitionToOpenState();
+        breaker.transitionToHalfOpenState();
+
+        assertThatThrownBy(() -> calls.call("charge", () -> {
+            throw new PaymentProviderUnavailableException("charge");
+        })).isInstanceOf(PaymentProviderUnavailableException.class);
+
+        assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.OPEN);
     }
 
     @Test

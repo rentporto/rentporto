@@ -1,6 +1,6 @@
 @startuml
 !include style.iuml
-title Pick-up of the vehicle (implemented)
+title Pick-up of the vehicle
 autonumber
 
 actor Agent as agent
@@ -18,7 +18,7 @@ ren -> ren : licences valid today,\nagreement AWAITING_PICKUP
 ren -> pay : POST /internal/deposits\n(5 s timeout, circuit breaker)
 pay --> ren : deposit held
 ren -> ren : record the deposit\n(own transaction)
-ren -> fle : POST /internal/vehicles/assignments\n(Idempotency-Key, up to 3 attempts)
+ren -> fle : POST /internal/vehicles/assignments\n(Idempotency-Key, up to 3 attempts,\ncircuit breaker)
 fle -> fle : lock an AVAILABLE vehicle of the\ncategory at the station, now RENTED
 fle --> ren : licence plate, odometer
 group one transaction
@@ -28,5 +28,5 @@ ren --> gw : 200 OK
 gw --> agent : 200 OK
 ren ->> mq : RentalStarted\n(outbox publisher)
 mq ->> noti : cancel the pick-up reminder,\nsend the email
-mq ->> res : reservation FULFILLED\n(designed)
+mq ->> res : reservation FULFILLED
 @enduml

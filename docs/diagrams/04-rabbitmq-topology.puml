@@ -69,6 +69,5 @@ dx --> c1 : payment.settle-deposit
 
 legend bottom
   every queue has its dead-letter queue <queue>.dlq; a message goes there after 3 failed deliveries
-  the booking-service queues are declared; their consumers are designed
 endlegend
 @enduml

@@ -7,14 +7,16 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import pt.rentporto.rental.domain.model.RentalStatus;
 import pt.rentporto.rental.testing.RentalServiceTest;
 import pt.rentporto.rental.testing.TestAgreements;
 
 /**
- * The metrics of the RentPorto dashboard: the agreements in each state, and the circuit breaker of the payments from
- * the start of the service.
+ * The metrics of the RentPorto dashboard: the agreements in each state, and the circuit breakers of the payments and of
+ * the fleet from the start of the service.
  */
 @RentalServiceTest
 class AgreementMetricsTest {
@@ -42,9 +44,10 @@ class AgreementMetricsTest {
         assertThat(after.get(RentalStatus.DISCARDED)).isEqualTo(before.get(RentalStatus.DISCARDED));
     }
 
-    @Test
-    void theCircuitBreakerOfThePaymentsIsInTheMetricsBeforeItsFirstCall() {
-        assertThat(registry.find("resilience4j.circuitbreaker.state").tag("name", "payment").gauges())
+    @ParameterizedTest
+    @ValueSource(strings = {"payment", "fleet"})
+    void theCircuitBreakersAreInTheMetricsBeforeTheirFirstCall(String name) {
+        assertThat(registry.find("resilience4j.circuitbreaker.state").tag("name", name).gauges())
                 .extracting(Gauge::getId)
                 .extracting(id -> id.getTag("state"))
                 .contains("closed", "open", "half_open");

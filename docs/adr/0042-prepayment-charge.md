@@ -16,7 +16,7 @@ A reservation is created in `PENDING_PAYMENT` and asks the payment module to cha
 - **The call:** the provider is called through the `ProviderCalls` port:
   - a bulkhead of its own: `rentporto.payment.provider.threads` threads (10) and a queue of `queue` (20), where one more call is refused at once;
   - a timeout of `timeout` (5 s), after which the call is abandoned and its thread interrupted;
-  - the `payment-provider` circuit breaker, which opens when half of the last ten calls, at least five, got no answer, and lets one through after 30 s.
+  - the `payment-provider` circuit breaker, which opens when half of the last ten calls, at least five, got no answer, and after 30 s lets a single one through: its answer closes it, and no answer opens it again.
   - The circuit breaker is created at startup in the registry whose metrics feed the dashboard (ADR-26). A declined card is an answer and never opens it. There are no retries (ADR-29).
 - **The outcome**, in a new transaction with the payment locked:
   - approved: the payment becomes `SUCCEEDED` with the reference of the provider, and `PaymentCompleted` is published;
@@ -35,7 +35,7 @@ A reservation is created in `PENDING_PAYMENT` and asks the payment module to cha
 
 ### Positive
 
-- Search, quotes and bookings keep answering while the provider is slow or the circuit breaker is open.
+- Search, quotes and bookings keep answering while the provider is slow or the circuit breaker is open. `ProviderFailureTest` proves it end to end (RP-53): reservations paid with `card_slow` fail and open the circuit breaker, as its metric shows, and search and quotes answer both while the charges wait for the provider and while it is open.
 - A reservation is charged at most once, whatever the deliveries of its request.
 
 ### Negative

@@ -1,6 +1,6 @@
 @startuml
 !include style.iuml
-title Return and settlement (implemented in the rental-service)
+title Return and settlement
 autonumber
 
 actor Agent as agent
@@ -23,7 +23,7 @@ gw --> agent : 202 Accepted
 ren ->> mq : VehicleReturned
 mq ->> fle : vehicle AVAILABLE at the return\nstation, odometer and fuel updated
 ren ->> mq : SettleDeposit\n(queue payment.settle-deposit)
-mq ->> pay : capture the amount due, release the rest,\ncharge any difference (designed)
+mq ->> pay : capture the amount due, release the rest,\ncharge any difference
 pay ->> mq : DepositSettled
 mq ->> ren : DepositSettled
 group one transaction
