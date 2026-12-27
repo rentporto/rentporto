@@ -18,12 +18,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.rentporto.booking.payment.domain.model.Payment;
+import pt.rentporto.booking.payment.domain.model.PaymentType;
 import pt.rentporto.booking.payment.domain.repository.Payments;
 import pt.rentporto.booking.testing.BookingServiceTest;
 import pt.rentporto.web.testing.TestJwt;
@@ -51,9 +51,6 @@ class DepositHoldsTest {
     @Autowired
     private TransactionTemplate transaction;
 
-    @Autowired
-    private JdbcTemplate jdbc;
-
     @Test
     void theDepositIsHeldOnTheCardOfTheReservationWithoutBeingDebited() throws Exception {
         Payment prepayment = paid("card_ok");
@@ -74,8 +71,9 @@ class DepositHoldsTest {
         assertThat(deposit.rentalId()).isEqualTo(rental);
         assertThat(deposit.customerId()).isEqualTo(prepayment.customerId());
         assertThat(deposit.amountCents()).isEqualTo(DEPOSIT);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM payment.payments WHERE reservation_id = ? AND type = ?",
-                Integer.class, prepayment.reservationId(), "PREPAYMENT")).isEqualTo(1);
+        assertThat(payments.ofReservation(prepayment.reservationId()))
+                .filteredOn(payment -> payment.type() == PaymentType.PREPAYMENT)
+                .hasSize(1);
     }
 
     @Test
@@ -219,10 +217,10 @@ class DepositHoldsTest {
     }
 
     private List<String> depositsOf(Payment prepayment) {
-        return jdbc.queryForList("""
-                SELECT status || ' ' || coalesce(failure_reason, 'null') FROM payment.payments
-                WHERE reservation_id = ? AND type = 'DEPOSIT' ORDER BY created_at
-                """, String.class, prepayment.reservationId());
+        return payments.ofReservation(prepayment.reservationId()).stream()
+                .filter(payment -> payment.type() == PaymentType.DEPOSIT)
+                .map(deposit -> deposit.status() + " " + deposit.failureReason())
+                .toList();
     }
 
     private Payment paid(String card) {

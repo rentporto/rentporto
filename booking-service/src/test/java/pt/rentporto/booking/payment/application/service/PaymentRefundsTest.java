@@ -26,7 +26,6 @@ import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JCircuit
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,6 +38,8 @@ import pt.rentporto.booking.pricing.application.service.FleetCategories;
 import pt.rentporto.booking.pricing.application.service.PriceListManagement;
 import pt.rentporto.booking.pricing.domain.model.Money;
 import pt.rentporto.booking.reservation.application.service.FleetViews;
+import pt.rentporto.booking.reservation.domain.model.ReservationStatus;
+import pt.rentporto.booking.reservation.domain.repository.Reservations;
 import pt.rentporto.booking.testing.BookingServiceTest;
 import pt.rentporto.booking.testing.CategoryCodes;
 import pt.rentporto.events.topology.RoutingKeys;
@@ -81,7 +82,7 @@ class PaymentRefundsTest {
     private TransactionTemplate transaction;
 
     @Autowired
-    private JdbcTemplate jdbc;
+    private Reservations reservations;
 
     @Autowired
     private MessagingRecords messaging;
@@ -128,9 +129,8 @@ class PaymentRefundsTest {
     void aCancelledReservationIsRefundedEndToEnd() throws Exception {
         UUID customer = UUID.randomUUID();
         Payment prepayment = charged(book(customer, "card_ok"));
-        await().atMost(Duration.ofSeconds(10)).until(() -> "CONFIRMED".equals(jdbc.queryForObject(
-                "SELECT status FROM reservation.reservations WHERE id = ?", String.class,
-                prepayment.reservationId())));
+        await().atMost(Duration.ofSeconds(10)).until(() ->
+                reservations.withId(prepayment.reservationId()).orElseThrow().status() == ReservationStatus.CONFIRMED);
 
         mockMvc.perform(post("/reservations/{id}/cancellation", prepayment.reservationId())
                         .header(HttpHeaders.AUTHORIZATION, TestJwt.bearer(customer.toString(), "CUSTOMER"))
@@ -239,9 +239,10 @@ class PaymentRefundsTest {
         return transaction.execute(status -> payments.lockRefundOf(prepayment.id()));
     }
 
-    private int refunds(Payment prepayment) {
-        return jdbc.queryForObject("SELECT count(*) FROM payment.payments WHERE refund_of = ?", Integer.class,
-                prepayment.id());
+    private long refunds(Payment prepayment) {
+        return payments.ofReservation(prepayment.reservationId()).stream()
+                .filter(payment -> prepayment.id().equals(payment.refundOf()))
+                .count();
     }
 
     private String awaitRefundedMessage(UUID reservation) {

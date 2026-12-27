@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JCircuitBreakerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.rentporto.booking.payment.domain.model.Payment;
@@ -51,9 +50,6 @@ class DepositSettlementsTest {
     private TransactionTemplate transaction;
 
     @Autowired
-    private JdbcTemplate jdbc;
-
-    @Autowired
     private RabbitTemplate rabbit;
 
     @Autowired
@@ -82,8 +78,7 @@ class DepositSettlementsTest {
         assertAmounts(awaitSettled(deposit), 150000, 0, 0);
         assertThat(settlementsOf(deposit)).containsExactly(
                 "CAPTURE SUCCEEDED 100000 sim_cp_", "EXTRA_CHARGE SUCCEEDED 50000 sim_ex_");
-        assertThat(jdbc.queryForObject("SELECT DISTINCT payment_method_id FROM payment.payments WHERE settles = ?",
-                String.class, deposit.id())).isEqualTo("card_ok");
+        assertThat(storedSettlementsOf(deposit)).extracting(Payment::paymentMethodId).containsOnly("card_ok");
     }
 
     @Test
@@ -182,11 +177,16 @@ class DepositSettlementsTest {
     }
 
     private List<String> settlementsOf(Payment deposit) {
-        return jdbc.queryForList("""
-                SELECT type || ' ' || status || ' ' || amount_cents || ' '
-                       || coalesce(failure_reason, left(provider_reference, 7))
-                FROM payment.payments WHERE settles = ? ORDER BY type
-                """, String.class, deposit.id());
+        return storedSettlementsOf(deposit).stream()
+                .map(settlement -> settlement.type() + " " + settlement.status() + " " + settlement.amountCents() + " "
+                        + (settlement.failureReason() != null
+                                ? settlement.failureReason()
+                                : settlement.providerReference().substring(0, 7)))
+                .toList();
+    }
+
+    private List<Payment> storedSettlementsOf(Payment deposit) {
+        return transaction.execute(status -> payments.lockSettlementsOf(deposit.id()));
     }
 
     private void deliver(Payment deposit, long amountDueCents) {
