@@ -2,7 +2,7 @@
 
 Architecture decisions of RentPorto. Each record explains the context, the decision, the alternatives and the consequences.
 
-To record a new decision, copy `0000-template.md` to the next number and open a pull request. An accepted decision is not edited: a new ADR supersedes it.
+To record a new decision, copy `0000-template.md` to the next number and open a pull request. A change of decision gets a new ADR, which supersedes the old one; an accepted ADR is only edited to keep it accurate.
 
 | ADR | Decision | Status |
 |---|---|---|

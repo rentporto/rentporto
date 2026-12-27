@@ -6,9 +6,8 @@ RentPorto is the platform of a car-rental company in Porto, migrated from a modu
 database to six Spring Boot microservices, one per bounded context or group of contexts. There is no frontend: every
 interaction goes through the REST API ([ADR-13](docs/adr/0013-no-frontend.md)).
 
-> **Status:** the auth, customer, fleet, rental and notification services are implemented. The booking-service
-> publishes its complete API contract; it already serves the price list, quotes, availability and the creation of
-> reservations, while the rest of the saga and the payments still answer `501 Not Implemented`.
+> **Status:** the six services are implemented. A rental runs from end to end through the API, from the quote to the
+> receipt, with payments charged to a simulated provider ([ADR-29](docs/adr/0029-simulated-payments.md)).
 
 - [Overview](#overview)
 - [Architecture](#architecture)
@@ -65,7 +64,8 @@ flowchart LR
 ```
 
 - **Gateway:** the only entry point, at `/api/v1`. It validates the JWT, routes each resource to the service that owns
-  it and limits the logins per IP ([ADR-21](docs/adr/0021-entry-through-the-api-gateway.md)).
+  it and limits the requests of each client: 100 per minute, and 10 logins per minute per IP
+  ([ADR-21](docs/adr/0021-entry-through-the-api-gateway.md)).
 - **Data:** each service owns its database: one PostgreSQL instance, with one logical database and one user per
   service ([ADR-05](docs/adr/0005-postgresql-with-a-database-per-service.md)).
 - **Communication:**
@@ -79,22 +79,22 @@ flowchart LR
     [ADR-26](docs/adr/0026-grafana-dashboard.md));
   - traces in Zipkin ([ADR-25](docs/adr/0025-distributed-tracing-with-zipkin.md)).
 
-| Service | Port | Bounded contexts | Status |
-|---|---|---|---|
-| `gateway` | 8080 | — | Implemented |
-| `auth-service` | 8081 | Identity and Access | Implemented |
-| `customer-service` | 8082 | Customers | Implemented |
-| `fleet-service` | 8083 | Fleet | Implemented |
-| `booking-service` | 8084 | Reservations, Pricing, Payments | In progress |
-| `rental-service` | 8085 | Rental | Implemented |
-| `notification-service` | 8086 | Notifications | Implemented |
-| `config-server` | 8888 | — | Implemented |
+| Service | Port | Bounded contexts |
+|---|---|---|
+| `gateway` | 8080 | — |
+| `auth-service` | 8081 | Identity and Access |
+| `customer-service` | 8082 | Customers |
+| `fleet-service` | 8083 | Fleet |
+| `booking-service` | 8084 | Reservations, Pricing, Payments |
+| `rental-service` | 8085 | Rental |
+| `notification-service` | 8086 | Notifications |
+| `config-server` | 8888 | — |
 
 **Stack:**
 
 | Area | Technologies |
 |---|---|
-| Services | Java 25, Spring Boot 4.1, Spring Cloud 2025.1 (Gateway, Config, OpenFeign) |
+| Services | Java 25, Spring Boot 4.1, Spring Cloud 2025.1 (Gateway, Config, OpenFeign), Spring Modulith 2.1 |
 | Security and resilience | Spring Security with RS256 JWT, Resilience4j |
 | Data and messaging | PostgreSQL 17 with JPA and Flyway, RabbitMQ 4.1 |
 | API documentation | springdoc OpenAPI, AsyncAPI |
@@ -120,9 +120,9 @@ into six services:
 | Identity and Access | auth-service | `Account`, `Email`, `Role` | Accounts, login, signing the JWT, publishing the JWKS |
 | Customers | customer-service | `Customer`, `TaxNumber`, `DriverLicense`, `DriverProfile` | Customer profile and driver eligibility |
 | Fleet | fleet-service | `Vehicle`, `VehicleCategory`, `Station`, `Transfer`, `VehicleAssignment`, `AcrissCode`, `LicensePlate` | Categories, vehicles and their status, station capacity, transfers, assigning a vehicle at pick-up |
-| Reservations | booking-service `reservation` | `Reservation`, `CategoryView`, `CapacityView` | Availability, the reservation saga, expiry and no-shows |
-| Pricing | booking-service `pricing` | Rate cards, seasons, fees, extras, coverages | Quotes |
-| Payments | booking-service `payment` | Payments, deposits, refunds, receipts | Charging a simulated payment provider ([ADR-29](docs/adr/0029-simulated-payments.md)) |
+| Reservations | booking-service `reservation` | `Reservation`, `CapacityUsage`, `CategoryView`, `CapacityView` | Availability, the reservation saga, cancellation, expiry and no-shows |
+| Pricing | booking-service `pricing` | `Quote`, `ContractTerms`, `RateCard`, `Season`, `Fee`, `Extra`, `Coverage` | The price list, quotes and their contract terms |
+| Payments | booking-service `payment` | `Payment` (prepayment, refund, deposit, capture, extra charge) | Charging a simulated payment provider ([ADR-29](docs/adr/0029-simulated-payments.md)), refunds, deposits and receipts |
 | Rental | rental-service | `RentalAgreement`, `ContractTerms`, `ReturnInspection`, `Settlement`, `Money` | Pick-up, return inspection, extra charges, settlement |
 | Notifications | notification-service | `Notification`, `Recipient`, `PickupReminder` | Customer emails and pick-up reminders |
 
@@ -161,10 +161,11 @@ queues are in [`infra/rabbitmq/definitions.json`](infra/rabbitmq/definitions.jso
 | `SettleDeposit` (command) | rental | booking |
 
 Synchronous calls:
-- **rental → fleet:** assigns a vehicle at pick-up. It has timeouts and retries, which are safe because of the
-  `Idempotency-Key`.
-- **rental → booking:** takes the deposit at pick-up. A circuit breaker protects it.
-- **booking → customer:** reads the driver profile when booking (planned).
+- **rental → fleet:** assigns a vehicle at pick-up. It is retried, which is safe because of the `Idempotency-Key`.
+- **rental → booking:** takes the deposit at pick-up.
+- **booking → customer:** reads the driver profile when booking.
+
+Each one has a timeout and its own circuit breaker, whose state is on the Grafana dashboard.
 
 ### Reservation saga
 
@@ -176,6 +177,9 @@ The `reservation` module orchestrates the booking, and the state of the reservat
 3. If the payment succeeds, the reservation becomes `CONFIRMED` and `ReservationConfirmed` is published. If it fails,
    the reservation becomes `PAYMENT_FAILED` and the capacity is released.
 4. A scheduler expires reservations that are not paid within 15 minutes and marks the no-shows.
+5. A cancellation, a no-show or a payment that arrives after the reservation expired asks the `payment` module for the
+   refund that is due ([ADR-37](docs/adr/0037-expiry-and-late-payment.md),
+   [ADR-38](docs/adr/0038-reservation-cancellation.md), [ADR-39](docs/adr/0039-pick-up-and-no-show.md)).
 
 The reactions are choreographed by events:
 - **On confirmation:** the rental-service creates the rental agreement, and the notification-service emails the
@@ -193,6 +197,12 @@ The reactions are choreographed by events:
 - **Retries and dead-letter queues:** three attempts with backoff, then the message goes to the queue's `.dlq`.
 - **Shared lock in JPA:** a scheduled task runs on one replica only
   ([ADR-18](docs/adr/0018-shared-lock-in-jpa.md)).
+- **Timeouts and circuit breakers:** every synchronous call between services has both, so a service that is slow or
+  down does not hold its callers ([ADR-02](docs/adr/0002-hybrid-communication.md)).
+- **Isolated payments:** the calls to the payment provider run on their own thread pool, with a timeout and a circuit
+  breaker. When the provider does not answer, the reservations being paid fail, while search and quotes keep answering
+  ([ADR-42](docs/adr/0042-prepayment-charge.md)); the [infrastructure README](infra/README.md#payments) shows how to
+  see it on the dashboard.
 - **`Idempotency-Key`:** creating a resource twice with the same key returns the same resource.
 - **Anti-corruption layers:**
   - each service translates the messages and responses of other services into its own model;
@@ -324,7 +334,8 @@ Server):
   - `main` only accepts pull requests whose `CI result` check passes
     ([ADR-17](docs/adr/0017-public-repository.md)).
 - **Architecture decisions:** each one is an ADR in [`docs/adr`](docs/adr/README.md). To add one, copy
-  `0000-template.md` to the next number. An accepted ADR is not edited; a new one supersedes it.
+  `0000-template.md` to the next number. A change of decision gets a new ADR, which supersedes the old one; an accepted ADR
+  is only edited to keep it accurate.
 - **Shared files:**
   - configuration changes go through pull requests to [`config/`](config);
   - the Grafana dashboard is code: change [`infra/grafana/dashboards/rentporto.json`](infra/grafana/dashboards/rentporto.json),
@@ -343,7 +354,7 @@ Server):
 ├── common-web         error format, OpenAPI, security, clock; test helpers
 ├── config             configuration served by the Config Server
 ├── infra              compose infrastructure, Kubernetes manifests, Prometheus, Grafana, RabbitMQ
-├── docs               ADRs, OpenAPI, AsyncAPI, Bruno collection
+├── docs               ADRs, diagrams, OpenAPI, AsyncAPI, Bruno collection
 ├── compose.yaml       local infrastructure
 ├── dev.sh             running the services locally
 └── deploy.sh          deployment to k3d
@@ -415,7 +426,8 @@ To reach the system, add these two lines to `/etc/hosts`:
 | [`docs/adr`](docs/adr/README.md) | Architecture decision records |
 | [`docs/openapi`](docs/openapi) | OpenAPI contract of each service, also browsable in the Swagger UI |
 | [`docs/asyncapi/asyncapi.yaml`](docs/asyncapi/asyncapi.yaml) | Contract of the messages |
-| [`docs/bruno`](docs/bruno/README.md) | Bruno collection, one folder per role |
+| [`docs/diagrams`](docs/diagrams/README.md) | Diagrams of the domain, the architecture, the main flows and the databases |
+| [`docs/bruno`](docs/bruno/README.md) | Bruno collection, one folder per role and a full rental |
 | [`infra/README.md`](infra/README.md) | Local infrastructure and the k3d cluster in detail |
 
 ## Team
