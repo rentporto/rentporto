@@ -15,6 +15,7 @@ interaction goes through the REST API ([ADR-13](docs/adr/0013-no-frontend.md)).
 - [Running locally](#running-locally)
 - [Developing](#developing)
 - [Deploying to Kubernetes (k3d)](#deploying-to-kubernetes-k3d)
+- [Running in a virtual machine](#running-in-a-virtual-machine)
 - [Documentation](#documentation)
 
 ## Overview
@@ -356,6 +357,7 @@ Server):
 ├── infra              compose infrastructure, Kubernetes manifests, Prometheus, Grafana, RabbitMQ
 ├── docs               ADRs, diagrams, OpenAPI, AsyncAPI, Bruno collection
 ├── compose.yaml       local infrastructure
+├── Vagrantfile        virtual machine with every tool installed
 ├── dev.sh             running the services locally
 └── deploy.sh          deployment to k3d
 ```
@@ -418,6 +420,46 @@ To reach the system, add these two lines to `/etc/hosts`:
 - checks the message contracts;
 - starts the compose infrastructure;
 - validates the Kubernetes manifests.
+
+## Running in a virtual machine
+
+The [`Vagrantfile`](Vagrantfile) creates an Ubuntu 24.04 machine in VirtualBox with everything the project needs
+(Docker, JDK 25, k3d, `kubectl` and Node.js) and a copy of the project in `~/rentporto`. It works on ARM (Apple Silicon)
+and on Intel/AMD computers: Vagrant downloads the Ubuntu of the right architecture, from a
+[release](https://github.com/rentporto/rentporto/releases/tag/vagrant-box-ubuntu-24.04-202510.26.0) of this repository.
+
+**Prerequisites:** [Vagrant](https://developer.hashicorp.com/vagrant/install) 2.4 or later,
+[VirtualBox](https://www.virtualbox.org/wiki/Downloads) 7.2 or later, internet access, and a computer with 16 GB of
+memory and 25 GB of free disk: the machine uses 12 GB of memory, 4 CPUs and, with the cluster, about 20 GB of disk.
+
+```bash
+vagrant up          # create the machine the first time, and start it
+vagrant ssh         # open a terminal in it
+cd rentporto
+./deploy.sh         # the k3d cluster; or ./dev.sh for the development environment, one at a time
+```
+
+- **Addresses:** the ports of the machine are forwarded to the same ports of your computer, so the addresses of
+  [Running locally](#running-locally) work in its browser. The k3d cluster is on port 8000: add
+  `127.0.0.1 rentporto.local` to the hosts file of the computer and open http://rentporto.local:8000/api/docs.
+- **Ports in use:** when a port of the computer is taken, `vagrant up` chooses another one; `vagrant port` lists them.
+- **Tools of the cluster:** a port-forward has to listen on every address of the machine to be reached from outside it:
+  `kubectl --context k3d-rentporto -n rentporto port-forward --address 0.0.0.0 svc/grafana 3000`.
+- **Project:** the copy is a clone of your repository, on the same branch and with its commits only. Uncommitted changes
+  stay out, and `git pull` in the machine brings the new commits.
+- **Size:** `RENTPORTO_VM_MEMORY=8192 RENTPORTO_VM_CPUS=2 vagrant up` creates a smaller machine, enough for `./dev.sh`.
+- **Stopping:** `vagrant halt` stops the machine and keeps the data; `vagrant destroy` deletes it.
+
+**Exporting the machine** to a single file, which opens in VirtualBox without Vagrant (user and password `vagrant`):
+
+```bash
+vagrant halt
+VBoxManage export rentporto -o ../rentporto.ova
+```
+
+The `.ova` only runs on computers of the architecture where it was created: one made on Apple Silicon does not start on
+an Intel/AMD computer, nor the other way round. Exported after `./deploy.sh`, it has about 10 GB, and the cluster starts
+with the machine, on the same ports, in about 5 minutes.
 
 ## Documentation
 
