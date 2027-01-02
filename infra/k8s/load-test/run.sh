@@ -16,7 +16,9 @@
 #                 the bottleneck, so that the test compares the replicas.
 #   RATES         requests per second of each step (default: 100,150,200,300,400,500,600; autoscaling: 150)
 #   STEP_SECONDS  length of each step (default: 30; autoscaling: 300)
-#   WARM_UP_RATE, WARM_UP_SECONDS   load that warms up the three replicas (default: 180 requests/s for 420 s)
+#   MAX_VUS       requests that k6 keeps waiting for an answer at most (default: 200)
+#   WARM_UP_RATE, WARM_UP_SECONDS   load that warms up the three replicas (default: 180 requests/s for 420 s); three
+#                 shorter steps before it bring the load up to this rate
 #   RESULTS       folder of the results (default: infra/k8s/load-test/results)
 #
 # It needs the data of the Bruno collection (category ECMR with a rate card), so run the collection first. At the end,
@@ -98,12 +100,16 @@ spec:
   selector: {$JOB: "on"}
   ports: [{port: 8084}]
 EOF
-    for _ in $(seq 1 30); do
+    for _ in $(seq 1 180); do
         [[ "$(kube get endpoints "$JOB" -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null | wc -w)" -eq "$1" ]] && return 0
         sleep 1
     done
     echo "FAIL: the Service of the test does not have $1 replicas"
     return 1
+}
+
+restarts() {
+    kube get pod -l app.kubernetes.io/name=booking-service -o jsonpath='{.items[*].status.containerStatuses[0].restartCount}'
 }
 
 # run_k6 <service> <rates> <step seconds>: runs the Job and leaves the output of k6 in $output
@@ -131,6 +137,7 @@ spec:
             - {name: BASE_URL, value: "http://$1:8084"}
             - {name: RATES, value: "$2"}
             - {name: STEP_SECONDS, value: "$3"}
+            - {name: MAX_VUS, value: "${MAX_VUS:-200}"}
           resources:
             requests: {cpu: 100m, memory: 128Mi}
             limits: {cpu: "1", memory: 512Mi}
@@ -170,7 +177,12 @@ case "${1:-}" in
         wait_for_replicas "$REPLICAS"
         send_load_to "$REPLICAS"
         echo "$(date +%H:%M:%S)  warm-up of the $REPLICAS replicas"
-        run_k6 "$JOB" "${WARM_UP_RATE:-180}" "${WARM_UP_SECONDS:-420}"
+        # With the whole load at once, a cold JVM does not answer its liveness probe: Kubernetes restarts it, cold again.
+        rate=${WARM_UP_RATE:-180}
+        seconds=${WARM_UP_SECONDS:-420}
+        run_k6 "$JOB" "$((rate / 6)),$((rate / 3)),$((rate * 2 / 3))" "$((seconds / 7))"
+        run_k6 "$JOB" "$rate" "$seconds"
+        restarts_before=$(restarts)
         for run in $(seq 1 "${2:-1}"); do
             order=$(seq 1 "$REPLICAS")
             [[ $((run % 2)) -eq 0 ]] && order=$(seq "$REPLICAS" -1 1)
@@ -178,6 +190,10 @@ case "${1:-}" in
                 send_load_to "$replicas"
                 echo "$(date +%H:%M:%S)  run $run, load on $replicas replicas"
                 run_k6 "$JOB" "${RATES:-100,150,200,300,400,500,600}" "${STEP_SECONDS:-30}"
+                if [[ "$(restarts)" != "$restarts_before" ]]; then
+                    echo "FAIL: Kubernetes restarted a replica, which did not answer its liveness probe; try a higher CPU_LIMIT or a lower MAX_VUS"
+                    exit 1
+                fi
                 echo "$output" | sed -n 's/^RESULT //p' > "$RESULTS/capacity-r$replicas-$run.json"
             done
         done

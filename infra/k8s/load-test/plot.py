@@ -33,6 +33,7 @@ TEXT = {
     },
 }
 OBJECTIVE_MS = 500
+ANSWERED = 0.98  # share of the requests of a step from which the service keeps up with its rate
 SHADES = {1: "#9a9a9a", 2: "#5a5a5a", 3: "#111111"}
 MARKERS = {1: "o", 2: "s", 3: "^"}
 INK, MUTED, GRID = "#1a1a1a", "#666666", "#e4e4e4"
@@ -91,13 +92,18 @@ def draw_capacity(results, folder, text):
     figure.savefig(folder / "capacity.png", dpi=200, facecolor="white")
 
 
+def within_objective(steps, rate):
+    """The latency is not enough: k6 does not send the requests above its queue, so they do not count in the p95."""
+    return middle(steps, "p95") < OBJECTIVE_MS and middle(steps, "throughput") >= ANSWERED * rate
+
+
 def print_capacity(results):
-    print("replicas  most answered (min-max)   highest rate with p95 < objective   p95 of each rate, in ms")
+    print("replicas  most answered (min-max)   highest rate answered with p95 < objective   p95 of each rate, in ms")
     for replicas, by_rate in sorted(results.items()):
         runs = zip(*([step["throughput"] for step in steps] for steps in by_rate.values()))
         best = [max(run) for run in runs]
-        reached = max((rate for rate in by_rate if middle(by_rate[rate], "p95") < OBJECTIVE_MS), default=0)
-        limit = "" if min(best) < 0.98 * max(by_rate) else ", not saturated"
+        reached = max((rate for rate in by_rate if within_objective(by_rate[rate], rate)), default=0)
+        limit = "" if min(best) < ANSWERED * max(by_rate) else ", not saturated"
         latencies = "  ".join(f"{rate}: {middle(by_rate[rate], 'p95'):.0f}" for rate in sorted(by_rate))
         print(f"{replicas:8}  {median(best):.0f} ({min(best):.0f}-{max(best):.0f}) req/s{limit}   {reached} req/s   {latencies}")
     failed = max(step["failed"] for by_rate in results.values() for steps in by_rate.values() for step in steps)
