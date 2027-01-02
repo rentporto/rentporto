@@ -92,7 +92,7 @@ The RentPorto dashboard is in `infra/grafana/dashboards/rentporto.json` and is n
 
 The applications send every trace to the Zipkin of the cluster, which keeps them in memory (ADR-25): they are lost when the pod restarts. It opens with `port-forward svc/zipkin 9411`.
 
-The booking-service scales by itself between 2 and 3 replicas with its CPU (ADR-28); `kubectl --context k3d-rentporto -n rentporto get hpa` shows the CPU and the replicas. `./infra/k8s/load-booking.sh` puts load on the booking-service, from inside the cluster, and shows it reaching 3 replicas; with `--scale-down`, it also waits until it goes back to 2, about 5 minutes after the load stops.
+The booking-service scales by itself between 2 and 3 replicas with its CPU (ADR-28); `kubectl --context k3d-rentporto -n rentporto get hpa` shows the CPU and the replicas. `./infra/k8s/load-booking.sh` puts load on the booking-service, from inside the cluster, and shows it reaching 3 replicas; with `--scale-down`, it also waits until it goes back to 2, about 5 minutes after the load stops. The load test that measures its capacity with 1, 2 and 3 replicas is in [`infra/k8s/load-test`](k8s/load-test/README.md).
 
 The manifests are in `infra/k8s`: the base uses the GHCR images and the `k3d` overlay the local images (ADR-23). `./infra/k8s/check-manifests.sh` checks that every container has probes and limits.
 
