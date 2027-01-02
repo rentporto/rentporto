@@ -14,6 +14,7 @@ RP-02 requires that a pull request with a failing test is blocked and that every
 The `rentporto/rentporto` repository becomes public. This ADR supersedes only the part of ADR-11 that defined it as private; the rest of ADR-11 still stands.
 
 - `main` has a ruleset that requires a pull request and a green `CI result` check before the merge.
+- A second ruleset, `main-review`, requires the approval of a code owner (`.github/CODEOWNERS`). The administrators of the organisation can merge without that approval; the first ruleset has no exceptions.
 - The images in GHCR (`ghcr.io/rentporto/<service>`) are public. A package does not inherit the visibility of the repository, so each package is made public once, after its first publication.
 - No secret enters the repository: database passwords, signing keys and the like come from environment variables or Kubernetes Secrets. The history was checked before the change and contained no secrets.
 
