@@ -19,7 +19,7 @@ As a <role>, I want <goal>, so that <benefit>.
 - [ ] Acceptance criteria verified
 - [ ] Automated tests cover the acceptance criteria
 - [ ] CI green on the pull request
-- [ ] Pull request approved by the other team member
+- [ ] Pull request merged into main
 - [ ] New ADR if there was an architecture decision
 - [ ] Documentation and API specification updated, when applicable
 - [ ] No secrets in the repository
