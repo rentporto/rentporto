@@ -416,6 +416,19 @@ To reach the system, add these two lines to `/etc/hosts`:
   [`infra/k8s/load-test`](infra/k8s/load-test/README.md).
 - **Removing everything:** `k3d cluster delete rentporto` deletes the cluster, its secrets and its data.
 
+**Load test of the booking-service:** with 0.5 CPU per replica, on a MacBook Pro with an Apple M1 Pro, one replica keeps
+up with 400 requests per second, two with 1000 and three with at least 1200, the highest rate tested.
+
+![Requests answered per second and p95 latency with 1, 2 and 3 replicas, from 200 to 1200 requests per second: one
+replica stops at about 450 requests per second, two at about 1100, and three answer all of
+them](infra/k8s/load-test/charts/capacity.png)
+
+With a constant load of 150 requests per second and 1 CPU per replica, the autoscaler had the third replica ready after
+1 min 28 s. The latency had already gone down by then, because the JVMs had warmed up.
+
+![CPU per replica, replicas ready and p95 latency during the autoscaler test: the third replica is ready after the
+latency has already gone down](infra/k8s/load-test/charts/autoscaling.png)
+
 **Continuous integration** ([`ci.yml`](.github/workflows/ci.yml)) runs on every pull request and on every push to
 `main`:
 - builds and tests the services the change affects;
