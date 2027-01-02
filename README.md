@@ -412,7 +412,8 @@ To reach the system, add these two lines to `/etc/hosts`:
   `mailpit` 8025, `prometheus` 9090, `grafana` 3000 and `zipkin` 9411.
 - **Autoscaling:** the booking-service scales between 2 and 3 replicas with its CPU
   ([ADR-28](docs/adr/0028-booking-service-autoscaling.md)). `./infra/k8s/load-booking.sh` puts load on it, so
-  you can watch it scale.
+  you can watch it scale. The load test that measures its capacity with 1, 2 and 3 replicas is in
+  [`infra/k8s/load-test`](infra/k8s/load-test/README.md).
 - **Removing everything:** `k3d cluster delete rentporto` deletes the cluster, its secrets and its data.
 
 **Continuous integration** ([`ci.yml`](.github/workflows/ci.yml)) runs on every pull request and on every push to
